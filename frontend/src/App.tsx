@@ -2123,7 +2123,7 @@ export default function App() {
       const modelSuffix = `_provider_${apiProvider}_model_${apiProvider === 'openrouter' ? openRouterModel : selectedModel}`;
       const clipsSuffix = clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`;
       const langSuffix = `_lang_${transcriptLanguage}`;
-      const cacheKey = `cheat_clip_cache_${videoId}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}}_output_v2`;
+      const cacheKey = `cheat_clip_cache_${videoId}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}_output_v2`;
 
       const cachedData = localStorage.getItem(cacheKey);
       if (cachedData) {
