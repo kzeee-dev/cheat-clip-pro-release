@@ -603,6 +603,38 @@ export default function App() {
     }
   };
 
+  const autoTranslationKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!result?.transcript?.length || !result.source_language || !result.output_language) return;
+
+    if (result.source_language === result.output_language) {
+      setTranslatedTranscript([]);
+      setUseTranslatedSubtitles(false);
+      return;
+    }
+
+    const modelKey = apiProvider === 'gemini' ? selectedModel : openRouterModel;
+    const translationKey = [
+      result.video_id,
+      result.source_language,
+      result.output_language,
+      apiProvider,
+      modelKey,
+    ].join(':');
+
+    if (autoTranslationKeyRef.current === translationKey) return;
+    autoTranslationKeyRef.current = translationKey;
+    void handleTranslateTranscript();
+  }, [
+    result?.video_id,
+    result?.source_language,
+    result?.output_language,
+    apiProvider,
+    selectedModel,
+    openRouterModel,
+  ]);
+
   const handleStartBatchRender = async (settings: RenderSettings, forceProceed = false) => {
     if (!result) return;
 
