@@ -547,10 +547,10 @@ export default function App() {
     return true;
   }, [sourceMode, result?.source_type, result?.video_id, result?.video_url]);
 
-  const handleTranslateTranscript = async () => {
+  const handleTranslateTranscript = async (): Promise<boolean> => {
     if (!result?.transcript?.length) {
       setTranslationError('Belum ada transkrip untuk diterjemahkan.');
-      return;
+      return false;
     }
 
     const provider = apiProvider;
@@ -561,7 +561,7 @@ export default function App() {
           ? 'Gemini API key belum diisi di AI Engine Settings.'
           : 'OpenRouter API key belum diisi di AI Engine Settings.'
       );
-      return;
+      return false;
     }
 
     setIsTranslating(true);
@@ -596,8 +596,10 @@ export default function App() {
       setTranslatedTranscript(data.translations as TranscriptLine[]);
       setUseTranslatedSubtitles(true);
       setTranslationError(null);
+      return true;
     } catch (err: any) {
       setTranslationError(err?.message || 'Terjadi kesalahan saat menerjemahkan.');
+      return false;
     } finally {
       setIsTranslating(false);
     }
@@ -606,31 +608,42 @@ export default function App() {
   const autoTranslationKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!result?.transcript?.length || !result.source_language || !result.output_language) return;
+    if (!result?.transcript?.length || !result.source_language) return;
 
-    if (result.source_language === result.output_language) {
+    // Subtitle translation follows the current Mode Transkrip selection.
+    if (result.source_language === transcriptLanguage) {
+      autoTranslationKeyRef.current = null;
       setTranslatedTranscript([]);
       setUseTranslatedSubtitles(false);
       return;
     }
 
+    const cleanKey = (apiProvider === 'gemini' ? apiKey : openRouterKey).trim();
+    if (!cleanKey) return; // Do not lock the attempt; retry when the user supplies a key.
+
     const modelKey = apiProvider === 'gemini' ? selectedModel : openRouterModel;
     const translationKey = [
       result.video_id,
       result.source_language,
-      result.output_language,
+      transcriptLanguage,
       apiProvider,
       modelKey,
     ].join(':');
 
     if (autoTranslationKeyRef.current === translationKey) return;
     autoTranslationKeyRef.current = translationKey;
-    void handleTranslateTranscript();
+    void handleTranslateTranscript().then((succeeded) => {
+      if (!succeeded && autoTranslationKeyRef.current === translationKey) {
+        autoTranslationKeyRef.current = null;
+      }
+    });
   }, [
     result?.video_id,
     result?.source_language,
-    result?.output_language,
+    transcriptLanguage,
     apiProvider,
+    apiKey,
+    openRouterKey,
     selectedModel,
     openRouterModel,
     handleTranslateTranscript,
@@ -2312,8 +2325,8 @@ export default function App() {
           const modelSuffix = `_provider_${apiProvider}_model_${apiProvider === 'openrouter' ? openRouterModel : selectedModel}`;
           const clipsSuffix = clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`;
           const langSuffix = subtitlesSource === 'youtube' ? `_lang_${transcriptLanguage}` : '';
-          const targetCacheKey = `cheat_clip_cache_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}}_output_v2`;
-          const tsKey = `cheat_clip_ts_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}}_output_v2`;
+          const targetCacheKey = `cheat_clip_cache_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}_output_v2`;
+          const tsKey = `cheat_clip_ts_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}_output_v2`;
 
           // Ensure persisted cache stores durable server URL, not temporary blob URL
           const persistData = {
@@ -4770,7 +4783,7 @@ Transcript:
                       <span>Bahasa keluaran AI</span>
                     </label>
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      Audio dideteksi otomatis; teks AI mengikuti pilihan ini.
+                      Audio dideteksi otomatis. Pilihan ini dipakai untuk hasil analisis dan terjemahan subtitle.
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', width: '100%', maxWidth: '440px' }}>
