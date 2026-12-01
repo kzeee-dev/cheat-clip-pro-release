@@ -1,4 +1,4 @@
-name: Transcript Language Validation
+name: Transcript Language Validation # CI for transcript output-language separation
 
 on:
   pull_request:
