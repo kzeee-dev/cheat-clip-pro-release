@@ -1,0 +1,58 @@
+.professional-presets {
+  margin: 0 0 1rem;
+  padding: 0.9rem;
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  background: linear-gradient(145deg, rgba(21, 18, 35, 0.94), rgba(12, 13, 22, 0.96));
+}
+
+.professional-presets-heading,
+.professional-preset-title-row,
+.professional-preset-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.professional-presets-heading { margin-bottom: 0.75rem; }
+.professional-presets-heading h3 { margin: 0; color: #eee8ff; font-size: 0.92rem; }
+.professional-preset-section-status { display: inline-block; margin-left: 0.3rem; padding: 0.12rem 0.3rem; border: 1px solid #5a4b89; border-radius: 3px; color: #c8b8ff; font-size: 0.57rem; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.04em; }
+.professional-presets-heading p,
+.professional-preset-copy p { margin: 0.25rem 0 0; color: #aaa6ba; font-size: 0.7rem; line-height: 1.4; }
+.professional-presets button { color: #e8e4f2; border: 1px solid #39334d; background: #171522; border-radius: 4px; padding: 0.35rem 0.5rem; font-size: 0.67rem; cursor: pointer; }
+.professional-presets button:hover { border-color: #a78bfa; }
+.professional-presets .professional-preset-save { flex: 0 0 auto; color: #ddd2ff; border-color: #8065d7; }
+.professional-preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 0.6rem; }
+.professional-preset-card { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0.65rem; padding: 0.6rem; border: 1px solid #292638; border-radius: 5px; background: rgba(9, 9, 16, 0.72); min-width: 0; }
+.professional-preset-card.is-selected { border-color: #9b7cff; box-shadow: inset 0 0 0 1px rgba(155, 124, 255, 0.18); }
+.professional-preset-visual { position: relative; display: flex; align-items: end; justify-content: center; overflow: hidden; width: 62px; height: 62px; border-radius: 4px; background: linear-gradient(135deg, #202c41, #0b0b12); }
+.professional-preset-visual::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, rgba(180, 180, 205, 0.38), transparent 38%); }
+.professional-preset-visual.landscape-minimal,
+.professional-preset-visual.landscape-clean { background: linear-gradient(135deg, #29313a, #111117); }
+.professional-preset-visual.portrait-bold { background: linear-gradient(135deg, #4d261c, #100d14); }
+.professional-preset-visual.gameplay-pip { background: linear-gradient(135deg, #102d3a, #0c1019); }
+.preset-visual-frame { position: absolute; inset: 10px 18px 13px; border: 1px solid rgba(230, 230, 245, 0.44); border-radius: 2px; }
+.landscape-minimal .preset-visual-frame,
+.landscape-clean .preset-visual-frame { inset: 17px 7px 20px; }
+.preset-visual-frame i { position: absolute; left: 28%; width: 44%; height: 1px; background: rgba(230, 230, 245, 0.33); }
+.preset-visual-frame i:nth-child(1) { top: 22%; }.preset-visual-frame i:nth-child(2) { top: 42%; }.preset-visual-frame i:nth-child(3) { top: 62%; }
+.gameplay-pip .preset-visual-frame::after { content: ''; position: absolute; top: 6px; right: 4px; width: 10px; height: 9px; background: #55dbea; border: 1px solid white; }
+.preset-visual-caption { position: relative; z-index: 1; width: 61%; height: 4px; margin-bottom: 8px; border-radius: 4px; background: #ffe600; box-shadow: 0 0 6px currentColor; }
+.landscape-minimal .preset-visual-caption, .landscape-clean .preset-visual-caption { background: #dedee4; width: 46%; height: 3px; }
+.portrait-bold .preset-visual-caption { background: #00ff66; height: 6px; }
+.gameplay-pip .preset-visual-caption { background: #00f0ff; }
+.professional-preset-copy { min-width: 0; }
+.professional-preset-title-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f2effa; font-size: 0.75rem; }
+.professional-preset-status { flex: 0 0 auto; color: #9fe6c0; font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.professional-preset-status.custom { color: #f4c76d; }
+.professional-preset-apply { margin-top: 0.45rem; }
+.professional-preset-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 0.4rem; }
+.professional-preset-actions .professional-preset-apply { margin-top: 0; }
+.professional-preset-error { margin: -0.2rem 0 0.65rem; color: #ff9b9b; font-size: 0.72rem; }
+
+@media (max-width: 560px) {
+  .professional-presets { padding: 0.65rem; }
+  .professional-presets-heading { align-items: flex-start; flex-direction: column; }
+  .professional-presets-heading .professional-preset-save { width: 100%; }
+  .professional-preset-grid { grid-template-columns: 1fr; }
+}

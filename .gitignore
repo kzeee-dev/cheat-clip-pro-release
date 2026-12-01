@@ -1,0 +1,46 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+.vite/
+
+# Secrets and environment
+.env
+.env.*
+!.env.template
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+cookies.txt
+*cookies*.txt
+*.cookies
+
+# Runtime data and generated exports
+backend/temp/
+backend/temp_clips/
+backend/temp_downloads/
+backend/exports/
+*.log
+*.mp4
+*.m4a
+*.webm
+*.mkv
+*.apk
+*.aab
+
+# Local scratch artifact
+frontend/*,
+
+# Historical backups outside checkpoints
+*.bak
+*.before*
+*.backup-*
+!checkpoints/**

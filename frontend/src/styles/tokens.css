@@ -1,0 +1,95 @@
+:root {
+  /* CHEAT CLIP PRO — BASE44 INSPIRED DESIGN TOKENS */
+
+  /* TYPOGRAPHY */
+  --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  font-weight: 400;
+  color-scheme: dark;
+  color: #f4f3f8;
+  background-color: #111116;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* BACKGROUNDS */
+  --bg-main: #111116;
+  --bg-surface: #191920;
+  --bg-surface-elevated: #20202a;
+  --bg-surface-hover: #292936;
+  --bg-input: #15151d;
+
+  /* BORDERS */
+  --border-color: #30303d;
+  --border-muted: #262631;
+  --border-active: #6250a5;
+  --border-glow: rgba(139, 92, 246, 0.24);
+  --border-color-glow: rgba(139, 92, 246, 0.30);
+
+  /* PRIMARY — SOFT VIOLET */
+  --primary: #9875f5;
+  --primary-hover: #ad91ff;
+  --primary-glow: rgba(152, 117, 245, 0.24);
+
+  --secondary: #7655d9;
+  --secondary-glow: rgba(118, 85, 217, 0.20);
+
+  /* ACCENTS */
+  --neon-cyan: #55c9e8;
+  --neon-cyan-glow: rgba(85, 201, 232, 0.20);
+
+  --neon-orange: #f5a45d;
+  --neon-orange-glow: rgba(245, 164, 93, 0.20);
+
+  --neon-green: #55c99a;
+  --neon-green-glow: rgba(85, 201, 154, 0.20);
+  --accent: #55c99a;
+  --accent-glow: rgba(85, 201, 154, 0.18);
+
+  --neon-yellow: #e9c76a;
+  --neon-yellow-glow: rgba(233, 199, 106, 0.20);
+
+  --neon-red: #ed7185;
+  --neon-red-glow: rgba(237, 113, 133, 0.20);
+
+  --accent-red: #ed7185;
+  --accent-red-glow: rgba(237, 113, 133, 0.18);
+
+  /* TEXT */
+  --text-primary: #f4f3f8;
+  --text-secondary: #aaa8b8;
+  --text-muted: #777587;
+  --text-disabled: #555463;
+
+  /* STATUS */
+  --status-warning: #e9b65f;
+  --status-warning-glow: rgba(233, 182, 95, 0.20);
+  --status-warning-bg: rgba(233, 182, 95, 0.10);
+
+  --status-success: #55c99a;
+  --status-success-glow: rgba(85, 201, 154, 0.20);
+  --status-success-bg: rgba(85, 201, 154, 0.10);
+
+  --status-error: #ed7185;
+  --status-error-glow: rgba(237, 113, 133, 0.20);
+  --status-error-bg: rgba(237, 113, 133, 0.10);
+
+  --status-info: #70bce8;
+  --status-info-glow: rgba(112, 188, 232, 0.20);
+  --status-info-bg: rgba(112, 188, 232, 0.10);
+
+  /* RADIUS */
+  --radius-sharp: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* MOTION */
+  --transition-fast: all 0.12s ease;
+  --transition-smooth: all 0.2s ease;
+}
