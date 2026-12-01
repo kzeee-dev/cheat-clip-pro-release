@@ -547,7 +547,7 @@ export default function App() {
     return true;
   }, [sourceMode, result?.source_type, result?.video_id, result?.video_url]);
 
-  const handleTranslateTranscript = async (): Promise<boolean> => {
+  const handleTranslateTranscript = useCallback(async (): Promise<boolean> => {
     if (!result?.transcript?.length) {
       setTranslationError('Belum ada transkrip untuk diterjemahkan.');
       return false;
@@ -603,7 +603,7 @@ export default function App() {
     } finally {
       setIsTranslating(false);
     }
-  };
+  }, [result?.transcript, apiProvider, apiKey, openRouterKey, transcriptLanguage, openRouterModel]);
 
   const autoTranslationKeyRef = useRef<string | null>(null);
 
