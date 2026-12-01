@@ -12,7 +12,7 @@ class ViralClip(BaseModel):
     standalone_value: int = Field(default=0, ge=0, le=100, description="How complete and understandable the clip is without the full video, 0-100")
     clarity: int = Field(default=0, ge=0, le=100, description="Clarity and specificity of the spoken point, 0-100")
     shareability: int = Field(default=0, ge=0, le=100, description="Likelihood viewers would share or discuss this moment, 0-100")
-    score_reason: str = Field(default="", description="Short evidence-based explanation for the overall score in the transcript language")
+    score_reason: str = Field(default="", description="Short evidence-based explanation for the overall score in the user-selected output language")
     key_quotes: List[str] = Field(description="1-2 key quotes from the clip")
     transcript: str = Field(description="Spoken text of the clip")
     title_suggestion: str = Field(default="", description="A distinct, specific, compelling alternative title under 8 words, grounded in this clip. Avoid generic placeholders, invented claims, and first-person narration. Match the video language.")
@@ -20,7 +20,7 @@ class ViralClip(BaseModel):
     hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, focused hashtags relevant to this clip topic. No duplicates, spam tags, or unrelated generic hashtags. Match the video language.")
 
 class ViralClipGemini(BaseModel):
-    title: str = Field(description="Catchy clip title, max 8 words, in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English is English, Indonesian is Indonesian, Spanish is Spanish). NEVER use first-person pronouns ('I', 'me', 'my', 'myself', 'aku', 'saya'). Attribute to the person speaking by name, host/guest title, or use third-person objective framing so it does not look like the user's opinion.")
+    title: str = Field(description="Catchy clip title, max 8 words, in the user-selected output language. NEVER use first-person pronouns ('I', 'me', 'my', 'myself', 'aku', 'saya'). Attribute to the person speaking by name, host/guest title, or use third-person objective framing so it does not look like the user's opinion.")
     start_time: float = Field(description="Clip start in seconds, aligned to a sentence boundary")
     end_time: float = Field(description="Clip end in seconds, aligned to a sentence boundary")
     hook_time: float = Field(description="Absolute timestamp in seconds from video start where the potential hook occurs inside this clip range (must be >= start_time and <= end_time)")
@@ -30,14 +30,14 @@ class ViralClipGemini(BaseModel):
     standalone_value: int = Field(default=0, ge=0, le=100, description="How complete and understandable the clip is without the full video, 0-100")
     clarity: int = Field(default=0, ge=0, le=100, description="Clarity and specificity of the spoken point, 0-100")
     shareability: int = Field(default=0, ge=0, le=100, description="Likelihood viewers would share or discuss this moment, 0-100")
-    score_reason: str = Field(default="", description="Short evidence-based explanation for the overall score in the transcript language")
+    score_reason: str = Field(default="", description="Short evidence-based explanation for the overall score in the user-selected output language")
     key_quotes: List[str] = Field(description="1-2 verbatim quotes directly spoken in the clip, in the original language of the video without translation")
-    title_suggestion: str = Field(default="", description="A distinct, specific, compelling alternative title under 8 words in the EXACT SAME LANGUAGE as the video transcript. Avoid generic placeholders, invented claims, and first-person narration. Ground it in this clip.")
-    caption_suggestion: str = Field(default="", description="A natural, polished 1-2 sentence social caption in the EXACT SAME LANGUAGE as the video transcript, with a strong relevant opening and a concrete clip detail or takeaway. No filler, generic templates, invented claims, or first-person editor voice.")
-    hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, focused hashtags relevant to this clip topic in the SAME LANGUAGE as the video transcript. No duplicates, spam tags, or unrelated generic hashtags.")
+    title_suggestion: str = Field(default="", description="A distinct, specific, compelling alternative title under 8 words in the user-selected output language. Avoid generic placeholders, invented claims, and first-person narration. Ground it in this clip.")
+    caption_suggestion: str = Field(default="", description="A natural, polished 1-2 sentence social caption in the user-selected output language, with a strong relevant opening and a concrete clip detail or takeaway. No filler, generic templates, invented claims, or first-person editor voice.")
+    hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, focused hashtags relevant to this clip topic in the user-selected output language. No duplicates, spam tags, or unrelated generic hashtags.")
 
 class VideoAnalysis(BaseModel):
-    summary: str = Field(description="1-2 sentence video summary in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English stays English, Indonesian stays Indonesian, Spanish stays Spanish), followed by 2-4 relevant hashtags")
+    summary: str = Field(description="1-2 sentence video summary in the user-selected output language, followed by 2-4 relevant hashtags.")
     clips: List[ViralClipGemini] = Field(description="List of viral clip candidates, sorted by virality_score desc")
 
 class AnalyzeRequest(BaseModel):
@@ -57,7 +57,8 @@ class AnalyzeRequest(BaseModel):
     proxy: Optional[str] = Field(None, description="Optional custom proxy URL")
     cookies: Optional[str] = Field(None, description="Optional user YouTube cookies from browser LocalStorage")
     subtitle_enabled: bool = Field(True, description="Enable subtitle retrieval and transcription")
-    transcript_language: Optional[str] = Field("id", description="Target transcript language for YouTube auto transcripts: 'id' or 'en'")
+    output_language: Optional[str] = Field(None, description="Language for AI-generated copy and translated subtitles: 'id' or 'en'.")
+    transcript_language: Optional[str] = Field("id", description="Legacy alias for output_language; must not constrain source audio detection.")
 
 class HeatmapPoint(BaseModel):
     start_time: float
@@ -83,3 +84,5 @@ class AnalyzeResponse(BaseModel):
     video_url: Optional[str] = None
     source_type: Optional[str] = "youtube"
     subtitle_enabled: Optional[bool] = True
+    source_language: Optional[str] = None
+    output_language: Optional[str] = None

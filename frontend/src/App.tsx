@@ -399,9 +399,6 @@ export default function App() {
   // Translation is separate; original transcript is never modified.
   const [translatedTranscript, setTranslatedTranscript] = useState<TranscriptLine[]>([]);
   const [useTranslatedSubtitles, setUseTranslatedSubtitles] = useState(false);
-  const [translationTarget, setTranslationTarget] = useState(() =>
-    localStorage.getItem('cheat_clip_translation_target') || 'Indonesian'
-  );
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [activeClip, setActiveClip] = useState<ViralClip | null>(null);
@@ -412,6 +409,12 @@ export default function App() {
     setUseTranslatedSubtitles(false);
     setTranslationError(null);
   }, [result?.video_id]);
+
+  useEffect(() => {
+    setTranslatedTranscript([]);
+    setUseTranslatedSubtitles(false);
+    setTranslationError(null);
+  }, [transcriptLanguage]);
 
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const [leftPanelHeight, setLeftPanelHeight] = useState<number | null>(null);
@@ -577,7 +580,7 @@ export default function App() {
         headers,
         body: JSON.stringify({
           transcript: result.transcript,
-          target_language: translationTarget,
+          target_language: transcriptLanguage === 'id' ? 'Indonesian' : 'English',
           provider,
           model: provider === 'gemini' ? 'gemini-3.8-flash' : openRouterModel,
         }),
@@ -2168,7 +2171,8 @@ export default function App() {
           range_end: rangeEndSecs,
           subtitles: subtitlesSource === 'manual' ? manualSubtitlesContent : undefined,
           subtitles_filename: subtitlesSource === 'manual' ? manualSubtitlesFileName : undefined,
-          transcript_language: subtitlesSource === 'youtube' ? transcriptLanguage : undefined,
+          output_language: transcriptLanguage,
+          transcript_language: transcriptLanguage,
           target_clip_count: clipCountMode === 'auto' ? 'auto' : targetClipCount,
           cookies: userCookies || undefined,
         }),
@@ -4725,15 +4729,15 @@ Transcript:
                 )}
               </div>
 
-              {subtitlesSource === 'youtube' && (
+              {(
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.25rem', padding: '0.75rem 0.9rem', background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-color)', borderRadius: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.75 }}><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                      <span>{t.form.transcriptLanguage}</span>
+                      <span>Bahasa keluaran AI</span>
                     </label>
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {t.form.transcriptLanguageHint}
+                      Audio dideteksi otomatis; teks AI mengikuti pilihan ini.
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', width: '100%', maxWidth: '440px' }}>
@@ -4781,32 +4785,20 @@ Transcript:
                 </div>
               )}
 
-              {subtitlesSource === 'youtube' && result?.transcript?.length ? (
+              {result?.transcript?.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', padding: '0.85rem', border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.025)' }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                     Terjemahan subtitle AI
                   </label>
                   <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
                     <select
-                      value={translationTarget}
-                      onChange={(e) => {
-                        setTranslationTarget(e.target.value);
-                        localStorage.setItem('cheat_clip_translation_target', e.target.value);
-                        setTranslatedTranscript([]);
-                        setUseTranslatedSubtitles(false);
-                      }}
-                      disabled={isTranslating}
+                      value={transcriptLanguage === 'id' ? 'Indonesian' : 'English'}
+                      disabled
                       className="form-input"
                       style={{ flex: '1 1 180px', minWidth: 0 }}
                     >
                       <option value="Indonesian">Bahasa Indonesia</option>
                       <option value="English">English</option>
-                      <option value="Japanese">日本語</option>
-                      <option value="Korean">한국어</option>
-                      <option value="Spanish">Español</option>
-                      <option value="French">Français</option>
-                      <option value="Portuguese">Português</option>
-                      <option value="Arabic">العربية</option>
                     </select>
                     <button
                       type="button"
@@ -6212,26 +6204,14 @@ Transcript:
                         </label>
                         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                           <select
-                            value={translationTarget}
-                            onChange={(e) => {
-                              setTranslationTarget(e.target.value);
-                              localStorage.setItem('cheat_clip_translation_target', e.target.value);
-                              setTranslatedTranscript([]);
-                              setUseTranslatedSubtitles(false);
-                            }}
-                            disabled={isTranslating}
-                            className="form-input"
-                            style={{ flex: '1 1 180px', minWidth: 0 }}
-                          >
-                            <option value="Indonesian">Bahasa Indonesia</option>
-                            <option value="English">English</option>
-                            <option value="Japanese">日本語</option>
-                            <option value="Korean">한국어</option>
-                            <option value="Spanish">Español</option>
-                            <option value="French">Français</option>
-                            <option value="Portuguese">Português</option>
-                            <option value="Arabic">العربية</option>
-                          </select>
+                      value={transcriptLanguage === 'id' ? 'Indonesian' : 'English'}
+                      disabled
+                      className="form-input"
+                      style={{ flex: '1 1 180px', minWidth: 0 }}
+                    >
+                      <option value="Indonesian">Bahasa Indonesia</option>
+                      <option value="English">English</option>
+                    </select>
                           <button
                             type="button"
                             className="duration-btn active"
@@ -6677,13 +6657,12 @@ Transcript:
               </div>
 
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '1.25rem' }}>
-                Cheat Clip Pro akan mengambil subtitle/transkrip otomatis dari YouTube sesuai bahasa yang Anda pilih.
-                Pastikan audio video ini sesuai agar deteksi momen viral AI tidak meleset:
+                Whisper akan mendeteksi bahasa asli audio secara otomatis. Pilihan di bawah hanya menentukan bahasa hasil AI dan terjemahan subtitle:
               </p>
 
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
-                  &gt; PILIHAN TARGET BAHASA TRANSKRIP:
+                  &gt; PILIHAN BAHASA KELUARAN AI:
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <button
