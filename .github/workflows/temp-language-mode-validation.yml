@@ -1,9 +1,9 @@
 name: Temporary language-mode validation
 
 on:
-  push:
+  pull_request:
     branches:
-      - fix/transcript-output-language
+      - main
 
 permissions:
   contents: read
