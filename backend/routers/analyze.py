@@ -1146,7 +1146,7 @@ async def analyze_video(request: AnalyzeRequest):
                                 transcript_lines = []
 
                             if transcript_lines:
-                                w_check = validate_transcript_language(transcript_lines, expected_video_lang=expected_video_lang, title=title)
+                                w_check = validate_transcript_language(transcript_lines, title=title)
                                 if not w_check['is_supported']:
                                     yield _sse({
                                         "error": (
