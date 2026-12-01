@@ -1647,9 +1647,9 @@ async def analyze_video(request: AnalyzeRequest):
             "step_progress": 10,
             "overall_progress": 72,
             "stage": "Language & Context Assembly",
-            "detail": f"Source language: {lang_name} ({lang_code}). Aligning {len(transcript_dump)} dialogue segments for {requested_model}...",
+            "detail": f"Source: {source_lang_name} ({source_lang_code}); output: {output_lang_name} ({output_lang_code}). Aligning {len(transcript_dump)} dialogue segments for {requested_model}...",
             "model": requested_model,
-            "message": f"Verified language: {lang_name}. Zero-translation rule enforced for {requested_model}."
+            "message": f"Source language detected; AI output set to {output_lang_name} for {requested_model}."
         })
 
         # ── Step 4: AI Model API call (Gemini or OpenRouter) with dynamic fallback and retry ───

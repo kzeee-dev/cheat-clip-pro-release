@@ -633,6 +633,7 @@ export default function App() {
     apiProvider,
     selectedModel,
     openRouterModel,
+    handleTranslateTranscript,
   ]);
 
   const handleStartBatchRender = async (settings: RenderSettings, forceProceed = false) => {
