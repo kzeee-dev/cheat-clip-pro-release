@@ -23,14 +23,17 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
         calls = [
             node for node in ast.walk(self.analyze_ast)
             if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "transcribe_local_video_file"
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "to_thread"
+            and node.args
+            and isinstance(node.args[0], ast.Name)
+            and node.args[0].id == "transcribe_local_video_file"
         ]
         self.assertGreaterEqual(len(calls), 3, "Expected upload, Twitch, and YouTube Whisper paths")
         for call in calls:
-            self.assertGreaterEqual(len(call.args), 3, "Whisper call must pass explicit language argument")
-            self.assertIsInstance(call.args[2], ast.Constant)
-            self.assertIsNone(call.args[2].value, "Whisper must auto-detect source audio language")
+            self.assertGreaterEqual(len(call.args), 4, "Whisper call must pass explicit language argument")
+            self.assertIsInstance(call.args[3], ast.Constant)
+            self.assertIsNone(call.args[3].value, "Whisper must auto-detect source audio language")
 
     def test_custom_prompt_cannot_override_selected_output_language(self):
         self.assertIn("USER-SELECTED OUTPUT LANGUAGE ({output_lang_name})", self.analyze_source)
