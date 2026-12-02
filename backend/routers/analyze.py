@@ -1574,7 +1574,7 @@ async def analyze_video(request: AnalyzeRequest):
                 f"CRITICAL USER SEARCH FOCUS:\n"
                 f"The user specifically wants you to find clips matching the following query/theme: \"{request.custom_prompt.strip()}\".\n"
                 f"Prioritize and tailor your selection of viral clips to fit this request, while still ensuring they make good standalone clips.\n"
-                f"IMPORTANT: Regardless of the language this query was typed in, your generated titles, summaries, quotes, and captions MUST REMAIN IN THE VIDEO'S SPOKEN LANGUAGE ({lang_name}). DO NOT translate the video's content to match the language of the search query.\n\n"
+                f"IMPORTANT: Regardless of the language this query was typed in, generated titles, summaries, score reasons, captions, and hashtags MUST use the USER-SELECTED OUTPUT LANGUAGE ({output_lang_name}). Do not let the search query language override that choice. Keep key_quotes verbatim in the ORIGINAL SPOKEN LANGUAGE ({source_lang_name}); keep transcript dialogue and timestamps unchanged.\n\n"
             )
 
         channel_context = f"- Channel / Host / Creator: {channel}\n" if channel else ""
