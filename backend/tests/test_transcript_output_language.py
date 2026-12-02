@@ -1,0 +1,51 @@
+"""Regression guards for source-audio vs generated-output language separation.
+
+These tests intentionally use only the Python standard library so they can run
+without installing Whisper, Torch, or external AI providers.
+"""
+import ast
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ANALYZE_PATH = ROOT / "backend" / "routers" / "analyze.py"
+SCHEMA_PATH = ROOT / "backend" / "schemas" / "analyze.py"
+
+
+class TranscriptOutputLanguageContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.analyze_source = ANALYZE_PATH.read_text(encoding="utf-8")
+        cls.analyze_ast = ast.parse(cls.analyze_source)
+        cls.schema_source = SCHEMA_PATH.read_text(encoding="utf-8")
+
+    def test_every_whisper_call_uses_automatic_source_detection(self):
+        calls = [
+            node for node in ast.walk(self.analyze_ast)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "transcribe_local_video_file"
+        ]
+        self.assertGreaterEqual(len(calls), 3, "Expected upload, Twitch, and YouTube Whisper paths")
+        for call in calls:
+            self.assertGreaterEqual(len(call.args), 3, "Whisper call must pass explicit language argument")
+            self.assertIsInstance(call.args[2], ast.Constant)
+            self.assertIsNone(call.args[2].value, "Whisper must auto-detect source audio language")
+
+    def test_custom_prompt_cannot_override_selected_output_language(self):
+        self.assertIn("USER-SELECTED OUTPUT LANGUAGE ({output_lang_name})", self.analyze_source)
+        self.assertIn("key_quotes verbatim in the ORIGINAL SPOKEN LANGUAGE ({source_lang_name})", self.analyze_source)
+        self.assertNotIn("generated titles, summaries, quotes, and captions MUST REMAIN IN THE VIDEO'S SPOKEN LANGUAGE", self.analyze_source)
+
+    def test_analysis_prompt_keeps_source_and_output_languages_separate(self):
+        self.assertIn("ORIGINAL SPOKEN LANGUAGE: {source_lang_name}", self.analyze_source)
+        self.assertIn("USER-SELECTED OUTPUT LANGUAGE: {output_lang_name}", self.analyze_source)
+        self.assertIn("Keep transcript and source dialogue in its original language", self.analyze_source)
+
+    def test_response_schema_exposes_both_language_values(self):
+        self.assertIn("source_language: Optional[str]", self.schema_source)
+        self.assertIn("output_language: Optional[str]", self.schema_source)
+
+
+if __name__ == "__main__":
+    unittest.main()
