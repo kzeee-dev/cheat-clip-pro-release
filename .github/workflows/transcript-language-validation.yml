@@ -47,3 +47,5 @@ jobs:
           python-version: "3.12"
       - name: Compile backend modules
         run: python -m compileall -q backend
+      - name: Run transcript language contract tests
+        run: python -m unittest discover -s backend/tests -v
