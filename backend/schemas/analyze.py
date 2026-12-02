@@ -15,9 +15,9 @@ class ViralClip(BaseModel):
     score_reason: str = Field(default="", description="Short evidence-based explanation for the overall score in the user-selected output language")
     key_quotes: List[str] = Field(description="1-2 key quotes from the clip")
     transcript: str = Field(description="Spoken text of the clip")
-    title_suggestion: str = Field(default="", description="A distinct, specific, compelling alternative title under 8 words, grounded in this clip. Avoid generic placeholders, invented claims, and first-person narration. Match the video language.")
-    caption_suggestion: str = Field(default="", description="Natural, polished 1-2 sentence social caption with a strong relevant opening and a concrete clip detail or takeaway. No filler, generic templates, invented claims, or first-person editor voice. Match the video language.")
-    hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, focused hashtags relevant to this clip topic. No duplicates, spam tags, or unrelated generic hashtags. Match the video language.")
+    title_suggestion: str = Field(default="", description="A distinct, specific, compelling alternative title under 8 words in the user-selected output language, grounded in this clip. Avoid generic placeholders, invented claims, and first-person narration.")
+    caption_suggestion: str = Field(default="", description="Natural, polished 1-2 sentence social caption in the user-selected output language, with a strong relevant opening and a concrete clip detail or takeaway. No filler, generic templates, invented claims, or first-person editor voice.")
+    hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, focused hashtags in the user-selected output language, relevant to this clip topic. No duplicates, spam tags, or unrelated generic hashtags.")
 
 class ViralClipGemini(BaseModel):
     title: str = Field(description="Catchy clip title, max 8 words, in the user-selected output language. NEVER use first-person pronouns ('I', 'me', 'my', 'myself', 'aku', 'saya'). Attribute to the person speaking by name, host/guest title, or use third-person objective framing so it does not look like the user's opinion.")
