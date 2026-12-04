@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { HeatmapTimeline } from './components/HeatmapTimeline';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 const ClipStudioSection = lazy(() => import('./components/ClipStudioSection').then(module => ({ default: module.ClipStudioSection })));
@@ -416,15 +416,15 @@ export default function App() {
     setTranslationError(null);
   }, [transcriptLanguage]);
 
-  // Invalidate in-flight subtitle translations when source or settings change.
+  // Invalidate before paint so stale responses cannot win after a committed context change.
   const translationRequestIdRef = useRef(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     translationRequestIdRef.current += 1;
     setIsTranslating(false);
     return () => {
       translationRequestIdRef.current += 1;
     };
-  }, [result?.video_id, transcriptLanguage, apiProvider, apiKey, openRouterKey, selectedModel, openRouterModel]);
+  }, [result?.video_id, result?.transcript, transcriptLanguage, apiProvider, apiKey, openRouterKey, selectedModel, openRouterModel]);
 
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const [leftPanelHeight, setLeftPanelHeight] = useState<number | null>(null);
