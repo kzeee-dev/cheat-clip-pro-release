@@ -416,6 +416,16 @@ export default function App() {
     setTranslationError(null);
   }, [transcriptLanguage]);
 
+  // Invalidate in-flight subtitle translations when source or settings change.
+  const translationRequestIdRef = useRef(0);
+  useEffect(() => {
+    translationRequestIdRef.current += 1;
+    setIsTranslating(false);
+    return () => {
+      translationRequestIdRef.current += 1;
+    };
+  }, [result?.video_id, transcriptLanguage, apiProvider, apiKey, openRouterKey, selectedModel, openRouterModel]);
+
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const [leftPanelHeight, setLeftPanelHeight] = useState<number | null>(null);
 
@@ -548,12 +558,15 @@ export default function App() {
   }, [sourceMode, result?.source_type, result?.video_id, result?.video_url]);
 
   const handleTranslateTranscript = useCallback(async (): Promise<boolean> => {
-    if (!result?.transcript?.length) {
+    const sourceTranscript = result?.transcript;
+    if (!sourceTranscript?.length) {
       setTranslationError('Belum ada transkrip untuk diterjemahkan.');
       return false;
     }
 
     const provider = apiProvider;
+    const targetLanguage = transcriptLanguage === 'id' ? 'Indonesian' : 'English';
+    const model = provider === 'gemini' ? 'gemini-3.8-flash' : openRouterModel;
     const cleanKey = (provider === 'gemini' ? apiKey : openRouterKey).trim();
     if (!cleanKey) {
       setTranslationError(
@@ -564,6 +577,7 @@ export default function App() {
       return false;
     }
 
+    const requestId = ++translationRequestIdRef.current;
     setIsTranslating(true);
     setTranslationError(null);
 
@@ -579,29 +593,33 @@ export default function App() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          transcript: result.transcript,
-          target_language: transcriptLanguage === 'id' ? 'Indonesian' : 'English',
+          transcript: sourceTranscript,
+          target_language: targetLanguage,
           provider,
-          model: provider === 'gemini' ? 'gemini-3.8-flash' : openRouterModel,
+          model,
         }),
       });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'Terjemahan gagal diproses.');
       if (!Array.isArray(data.translations) ||
-          data.translations.length !== result.transcript.length) {
+          data.translations.length !== sourceTranscript.length) {
         throw new Error('Jumlah baris hasil terjemahan tidak cocok dengan transkrip asli.');
       }
 
+      if (requestId !== translationRequestIdRef.current) return false;
       setTranslatedTranscript(data.translations as TranscriptLine[]);
       setUseTranslatedSubtitles(true);
       setTranslationError(null);
       return true;
     } catch (err: any) {
+      if (requestId !== translationRequestIdRef.current) return false;
       setTranslationError(err?.message || 'Terjadi kesalahan saat menerjemahkan.');
       return false;
     } finally {
-      setIsTranslating(false);
+      if (requestId === translationRequestIdRef.current) {
+        setIsTranslating(false);
+      }
     }
   }, [result?.transcript, apiProvider, apiKey, openRouterKey, transcriptLanguage, openRouterModel]);
 
