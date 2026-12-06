@@ -259,7 +259,7 @@ async def analyze_with_openrouter(
         "1. LANGUAGE CONTRACT: Follow the user's explicit source/output language instructions in the analysis prompt. Write summary, titles, score reasons, captions, and hashtags in the USER-SELECTED OUTPUT LANGUAGE. Keep key_quotes verbatim in the ORIGINAL SPOKEN LANGUAGE; never translate quotes.\n"
         "2. ZERO FIRST-PERSON PRONOUNS: Never use 'I', 'me', 'my', 'aku', 'saya' in titles or suggestions. Attribute the quote or insight to the speaker/host by name or use third-person objective framing.\n"
         "COPYWRITING QUALITY RULES: Titles must be specific to the clip, concise, compelling, and never generic placeholders such as 'Cuplikan Pilihan #5', 'Momen Terbaik', or 'Clip 1'. The title and alternative title must use different wording or angles. Captions must be natural, polished, usually 1-2 concise sentences, open with a relevant hook, and include a concrete detail or takeaway from the clip. Avoid filler, repetitive templates, empty hype, and first-person editor narration. Provide 3-6 distinct, focused hashtags relevant to the actual topic; no duplicates or spam-like generic tags (#viral, #trending, #fyp, #shorts) unless genuinely relevant. Keep generated copy in the user-selected output language, while preserving source-language quotes verbatim. Never invent claims, names, events, or dialogue.\n"
-        "3. VIRAL INTELLIGENCE: For each clip, score hook_strength, emotional_impact, standalone_value, clarity, and shareability from 0-100. Compute virality_score as a weighted average: hook 25%, emotion 20%, standalone value 25%, clarity 15%, shareability 15%. Add score_reason in the transcript language, grounded in evidence. Do not claim actual views or guaranteed virality. Audio-energy heatmap is only a weak proxy, not actual audience retention.\n"
+        "3. VIRAL INTELLIGENCE: For each clip, score hook_strength, emotional_impact, standalone_value, clarity, and shareability from 0-100. Compute virality_score as a weighted average: hook 25%, emotion 20%, standalone value 25%, clarity 15%, shareability 15%. Add score_reason in the user-selected output language, grounded in evidence. Do not claim actual views or guaranteed virality. Audio-energy heatmap is only a weak proxy, not actual audience retention.\n"
         "4. You MUST respond ONLY with a valid JSON object matching this schema:\n"
         "{\n"
         '  "summary": "1-2 sentence video summary in the exact transcript language, followed by 2-4 hashtags",\n'
@@ -275,7 +275,7 @@ async def analyze_with_openrouter(
         '      "standalone_value": 90,\n'
         '      "clarity": 80,\n'
         '      "shareability": 78,\n'
-        '      "score_reason": "Brief evidence-based reason in the transcript language",\n'
+        '      "score_reason": "Brief evidence-based reason in the user-selected output language",\n'
         '      "key_quotes": ["quote 1", "quote 2"],\n'
         '      "title_suggestion": "Alternative viral hook title",\n'
         '      "caption_suggestion": "Social media post caption",\n'
