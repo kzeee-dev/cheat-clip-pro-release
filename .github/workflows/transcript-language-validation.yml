@@ -12,6 +12,7 @@ on:
     branches:
       - fix/transcript-output-language
       - review/admin-auth-language-contract
+      - fix/docker-build-context
 
 permissions:
   contents: read
