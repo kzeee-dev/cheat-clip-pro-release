@@ -83,7 +83,7 @@ def verify_admin_access(
     if not provided and authorization and authorization.startswith("Bearer "):
         provided = authorization[7:].strip()
 
-    if not is_admin_access_allowed(client_host, admin_key, provided):
+    if not is_admin_access_allowed(\n        client_host, admin_key, provided, allow_loopback_without_key=not is_server_environment()\n    ):
         if not admin_key:
             raise HTTPException(
                 status_code=403,
