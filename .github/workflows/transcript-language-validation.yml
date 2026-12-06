@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - fix/transcript-output-language
+      - automation/gemini-security-language-fixes
 
 permissions:
   contents: read
