@@ -1,6 +1,6 @@
 import unittest
 
-from backend.utils.admin_auth import is_admin_access_allowed
+from backend.admin_auth import is_admin_access_allowed
 
 
 class AdminAccessPolicyTests(unittest.TestCase):
