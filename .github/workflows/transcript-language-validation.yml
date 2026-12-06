@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - fix/transcript-output-language
+      - review/admin-auth-language-contract
 
 permissions:
   contents: read
