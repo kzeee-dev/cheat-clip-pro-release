@@ -11,7 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from backend.config import _base_dir, logger
-from backend.utils.admin_auth import is_admin_access_allowed
+from backend.admin_auth import is_admin_access_allowed
 from backend.services.system_service import (
     auto_cleanup_expired_files,
     cleanup_expired_temp_files,
