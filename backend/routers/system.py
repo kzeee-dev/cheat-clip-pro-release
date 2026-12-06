@@ -1,10 +1,8 @@
 import asyncio
-import ipaddress
 import logging
 import os
 import socket
 import time
-import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from backend.config import _base_dir, logger
+from backend.utils.admin_auth import is_admin_access_allowed
 from backend.services.system_service import (
     auto_cleanup_expired_files,
     cleanup_expired_temp_files,
@@ -80,24 +79,16 @@ def verify_admin_access(
     """
     admin_key = (os.environ.get("ADMIN_API_KEY") or os.environ.get("CHEAT_CLIP_API_KEY") or "").strip()
     client_host = request.client.host if request.client else ""
-    try:
-        is_loopback = ipaddress.ip_address(client_host).is_loopback
-    except ValueError:
-        is_loopback = False
-
-    if not admin_key:
-        if is_loopback:
-            return True
-        raise HTTPException(
-            status_code=403,
-            detail="Administrator API key is not configured; remote administrative access is disabled."
-        )
-
     provided = (x_api_key or "").strip()
     if not provided and authorization and authorization.startswith("Bearer "):
         provided = authorization[7:].strip()
 
-    if not secrets.compare_digest(provided, admin_key):
+    if not is_admin_access_allowed(client_host, admin_key, provided):
+        if not admin_key:
+            raise HTTPException(
+                status_code=403,
+                detail="Administrator API key is not configured; remote administrative access is disabled."
+            )
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing administrator API key")
     return True
 
