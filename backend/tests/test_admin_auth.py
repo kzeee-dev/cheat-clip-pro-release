@@ -1,3 +1,4 @@
+# Regression coverage for loopback-only fallback and configured admin keys.
 import os
 import unittest
 from unittest.mock import patch
