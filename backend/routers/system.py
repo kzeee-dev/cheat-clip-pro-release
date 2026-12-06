@@ -3,15 +3,15 @@ import logging
 import os
 import socket
 import time
-import secrets
 import subprocess
 import sys
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from backend.config import _base_dir, logger
+from backend.admin_auth import is_admin_access_allowed
 from backend.services.system_service import (
     auto_cleanup_expired_files,
     cleanup_expired_temp_files,
@@ -66,23 +66,31 @@ async def api_system_ping():
 
 
 def verify_admin_access(
+    request: Request,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
     authorization: Optional[str] = Header(None)
 ) -> bool:
     """
     Verifies administrative authorization.
-    If ADMIN_API_KEY or CHEAT_CLIP_API_KEY is configured in .env, requires matching token.
-    If no secret key is set, allows open access for local desktop installation.
+
+    A configured admin key is always required for non-loopback clients.
+    For local desktop use only, an unset key permits requests originating
+    from the same device. Missing/unknown client addresses fail closed.
     """
     admin_key = (os.environ.get("ADMIN_API_KEY") or os.environ.get("CHEAT_CLIP_API_KEY") or "").strip()
-    if not admin_key:
-        return True
-
+    client_host = request.client.host if request.client else ""
     provided = (x_api_key or "").strip()
     if not provided and authorization and authorization.startswith("Bearer "):
         provided = authorization[7:].strip()
 
-    if not secrets.compare_digest(provided, admin_key):
+    if not is_admin_access_allowed(
+        client_host, admin_key, provided, allow_loopback_without_key=not is_server_environment()
+    ):
+        if not admin_key:
+            raise HTTPException(
+                status_code=403,
+                detail="Administrator API key is not configured; remote administrative access is disabled."
+            )
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing administrator API key")
     return True
 
