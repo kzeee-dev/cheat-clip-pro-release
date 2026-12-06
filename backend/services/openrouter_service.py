@@ -262,7 +262,7 @@ async def analyze_with_openrouter(
         "3. VIRAL INTELLIGENCE: For each clip, score hook_strength, emotional_impact, standalone_value, clarity, and shareability from 0-100. Compute virality_score as a weighted average: hook 25%, emotion 20%, standalone value 25%, clarity 15%, shareability 15%. Add score_reason in the user-selected output language, grounded in evidence. Do not claim actual views or guaranteed virality. Audio-energy heatmap is only a weak proxy, not actual audience retention.\n"
         "4. You MUST respond ONLY with a valid JSON object matching this schema:\n"
         "{\n"
-        '  "summary": "1-2 sentence video summary in the user-selected output language, followed by 2-4 hashtags",\\n'
+        '  "summary": "1-2 sentence video summary in the user-selected output language, followed by 2-4 hashtags",\n'
         '  "clips": [\n'
         "    {\n"
         '      "title": "Snappy title under 8 words attributing speaker",\n'
