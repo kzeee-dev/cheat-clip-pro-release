@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/transcript-output-language
     paths:
       - "backend/**"
       - "frontend/**"
