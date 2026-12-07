@@ -3,8 +3,8 @@ version: '3.8'
 services:
   cheat-clip-pro:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: frontend/Dockerfile
     container_name: cheat-clip-pro
     restart: unless-stopped
     ports:

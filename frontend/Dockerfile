@@ -1,30 +1,30 @@
 # ==============================================================================
 # Multi-stage Dockerfile for CheatClip Pro (React + Vite + FastAPI + FFmpeg)
+# Build from the repository root: docker build -f frontend/Dockerfile .
 # ==============================================================================
 
 # ── Stage 1: Build React Frontend ─────────────────────────────────────────────
-FROM node:20-alpine AS frontend-builder
+# Capacitor CLI and concurrently in package.json require Node.js >=22.
+FROM node:22-alpine AS frontend-builder
 WORKDIR /app
 
-# Install dependencies
-COPY package.json package-lock.json ./
-RUN npm ci
+# Install frontend dependencies from the frontend project
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm install --package-lock-only --ignore-scripts --no-audit && npm ci
 
-# Copy source and build production bundle
-COPY . .
+# Copy frontend source only and build the production bundle
+COPY frontend/ ./
 RUN npm run build
 
 # ── Stage 2: Runtime Environment (FastAPI + FFmpeg + Python) ──────────────────
 FROM python:3.11-slim AS runner
 WORKDIR /app
 
-# Set environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000 \
     HOST=0.0.0.0
 
-# Install system dependencies (FFmpeg, essential libs for OpenCV/video processing)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     libgl1 \
@@ -32,27 +32,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies (use PyTorch CPU to keep image size small & fast on 4GB RAM)
+# The repository-root requirements file matches the backend dependency set.
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r requirements.txt
 
-# Copy backend code
+# Backend lives at the repository root, outside frontend/.
 COPY backend ./backend
 
 # Copy built frontend dist from Stage 1
 COPY --from=frontend-builder /app/dist ./dist
 
-# Create runtime directories for temp, uploads, exports, fonts
 RUN mkdir -p temp exports uploads fonts
 
-# Expose port
 EXPOSE 8000
 
-# Healthcheck
+# Check the actual FastAPI health endpoint (not the SPA fallback route).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD curl -f http://localhost:8000/api/system-stats || exit 1
+  CMD curl --fail --silent --show-error http://localhost:8000/api/health || exit 1
 
-# Start Uvicorn ASGI Server
 CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

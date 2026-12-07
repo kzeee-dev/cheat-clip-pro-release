@@ -1579,6 +1579,32 @@ async def analyze_video(request: AnalyzeRequest):
 
         channel_context = f"- Channel / Host / Creator: {channel}\n" if channel else ""
 
+        attribution_instruction = (
+            "3. TRANSCRIPT MODE: Attribute statements only to speakers supported by the transcript or explicitly identified video context.\n"
+            if has_transcript else
+            "3. VISUAL-ONLY MODE: Do not identify visible people or infer names, jobs, titles, or roles from appearance, channel name, or metadata.\n"
+        )
+        attribution_detail = (
+            "   - Use a speaker name only when explicitly supported by the transcript or video context.\n   - If identity is uncertain, use objective framing without naming or assigning a role.\n"
+            if has_transcript else
+            "   - Use neutral descriptions of visible people, objects, and settings only when directly supported by the frames.\n   - Do not attribute statements, opinions, dialogue, or expertise to anyone.\n"
+        )
+        transcript_section = (
+            "Transcript (start|end[|interest] text):" if has_transcript
+            else "Visual evidence: timestamped real video frames are attached; no transcript is available."
+        )
+        transcript_body = transcript_text if has_transcript else "[No transcript available.]"
+        evidence_rules = (
+            "Rules: use exact seconds from transcript; clips must start/end at sentence boundaries; do not overlap."
+            if has_transcript else
+            "Rules: use attached frame timestamps only as approximate visual anchors. Do not claim exact event timing or infer motion between still frames. Choose conservative clip ranges within the requested bounds; do not invent events."
+        )
+        emotional_impact_guidance = (
+            "observable humor, surprise, tension, empathy, inspiration, or other emotional response in the transcript."
+            if has_transcript else
+            "only emotions or expressions directly visible in the supplied frames; do not guess internal feelings."
+        )
+
         prompt = (
             f"You are an expert viral video clip editor finding top clip candidates for TikTok, Instagram Reels, and YouTube Shorts.\n"
             f"{'Analyze the supplied REAL VIDEO FRAMES and available metadata and activity signals' if visual_frame_count > 0 else 'Analyze this YouTube video transcript'} and find {clip_range} high-performing, standalone clip candidates.\n"
@@ -1609,8 +1635,8 @@ async def analyze_video(request: AnalyzeRequest):
             f"CRITICAL TITLE & ATTRIBUTION RULES (NO FIRST-PERSON 'I' OR 'ME'):\n"
             f"1. NEVER write clip titles using first-person pronouns such as I, me, my, saya, aku, or gue.\n"
             f"2. The user is a third-party editor, NOT the person in the video. Never present the user's personal opinion or experience as the video's content.\n"
-            f"{'3. TRANSCRIPT MODE: Attribute statements only to speakers supported by the transcript or explicitly identified video context.\n' if has_transcript else '3. VISUAL-ONLY MODE: Do not identify visible people or infer names, jobs, titles, or roles from appearance, channel name, or metadata.\n'}"
-            f"{'   - Use a speaker name only when explicitly supported by the transcript or video context.\n   - If identity is uncertain, use objective framing without naming or assigning a role.\n' if has_transcript else '   - Use neutral descriptions of visible people, objects, and settings only when directly supported by the frames.\n   - Do not attribute statements, opinions, dialogue, or expertise to anyone.\n'}"
+            f"{attribution_instruction}"
+            f"{attribution_detail}"
             f"4. Keep titles concise, engaging, and under 8 words.\n\n"
             f"CREATIVE SOCIAL COPYWRITING RULES (MANDATORY):\n"
             f"- Make every title specific to the actual clip's strongest idea, surprising detail, useful insight, conflict, or memorable moment.\n"
@@ -1622,12 +1648,12 @@ async def analyze_video(request: AnalyzeRequest):
             f"- Make captions and hashtag sets meaningfully different across clips.\n"
             f"- Keep generated social copy in {output_lang_name}; preserve source-language dialogue and quotes verbatim. Never invent names, events, claims, dialogue, or context. In visual-only mode, describe only what the supplied frames visibly support.\n"
             f"\n"
-            f"{'Transcript (start|end[|interest] text):' if has_transcript else 'Visual evidence: timestamped real video frames are attached; no transcript is available.'}\n---\n{transcript_text if has_transcript else '[No transcript available.]'}\n---\n\n"
-            f"{'Rules: use exact seconds from transcript; clips must start/end at sentence boundaries; do not overlap.' if has_transcript else 'Rules: use attached frame timestamps only as approximate visual anchors. Do not claim exact event timing or infer motion between still frames. Choose conservative clip ranges within the requested bounds; do not invent events.'}\n"
+            f"{transcript_section}\n---\n{transcript_body}\n---\n\n"
+            f"{evidence_rules}\n"
             f"VIRAL INTELLIGENCE SCORING (MANDATORY, EVIDENCE-BASED):\n"
             f"Score each candidate across five dimensions from 0 to 100:\n"
             f"- hook_strength: immediate curiosity, surprising claim, strong question, conflict, or compelling opening. Judge the actual first seconds, not a hypothetical rewritten hook.\n"
-            f"- emotional_impact: {'observable humor, surprise, tension, empathy, inspiration, or other emotional response in the transcript.' if has_transcript else 'only emotions or expressions directly visible in the supplied frames; do not guess internal feelings.'}\n"
+            f"- emotional_impact: {emotional_impact_guidance}\n"
             f"- standalone_value: whether the clip has enough setup, context, and payoff to make sense without the full video. Penalize missing context and cut-off thoughts.\n"
             f"- clarity: how clearly and specifically the main idea is communicated.\n"
             f"- shareability: whether a viewer has a concrete reason to share, discuss, save, or react to this moment.\n"
