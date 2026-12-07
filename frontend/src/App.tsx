@@ -6402,8 +6402,8 @@ Transcript:
                                   </div>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
-                                  <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
-                                    <span>{t.results.viralityBadge(clip.virality_score)}</span>
+                                  <div className={`score-badge ${result?.model?.startsWith('Transcript fallback') ? 'score-low' : clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
+                                    <span>{result?.model?.startsWith('Transcript fallback') ? t.results.viralityNotRated : t.results.viralityBadge(clip.virality_score)}</span>
                                   </div>
                                   {!!markedClips[`${clip.start_time}_${clip.end_time}`] && (
                                     <div style={{
