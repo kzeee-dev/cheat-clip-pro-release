@@ -109,7 +109,11 @@ jobs:
         run: npm ci
       - name: Apply non-forced compatible security updates
         working-directory: frontend
-        run: npm audit fix
+        run: |
+          # npm exits non-zero when the remaining tar advisory has no safe
+          # semver-compatible fix. The next step strictly validates that tar
+          # is the only remaining finding and fails for every other package.
+          npm audit fix || echo "npm audit fix reported unresolved advisories; validating the exact remaining set next."
       - name: Verify compatible dependency audit updates
         working-directory: frontend
         run: |
