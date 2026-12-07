@@ -194,6 +194,15 @@ def lowercase_hashtags_in_string(text: str) -> str:
         return text
     return re.sub(r'#\w+', lambda m: m.group(0).lower(), text)
 
+
+
+def sanitize_transcript_text(text: str) -> str:
+    """Remove non-printing control characters without damaging Unicode text or emoji."""
+    if not isinstance(text, str):
+        text = str(text or "")
+    text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffd]', '', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
 LANGUAGE_NAMES = {
     'id': 'Indonesian (Bahasa Indonesia)',
     'en': 'English',
