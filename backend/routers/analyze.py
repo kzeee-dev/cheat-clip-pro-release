@@ -63,6 +63,7 @@ from backend.utils.text import (
     extract_video_id,
     lowercase_hashtags_in_string,
     sanitize_transcript_text,
+    build_fallback_hashtags,
     parse_manual_subtitles,
     sanitize_first_person_title,
     is_twitch_url,
@@ -2226,9 +2227,9 @@ async def analyze_video(request: AnalyzeRequest):
                 if len(key_quote) > 180:
                     key_quote = key_quote[:180].rsplit(" ", 1)[0].rstrip(" ,.!?") + "…"
 
-                # AI is unavailable on this path; do not fabricate semantic tags
-                # by turning frequent spoken words or filler into hashtags.
-                hashtag_text = ""
+                # Recover topic terms conservatively from the clip transcript.
+                # Filler/noise is filtered; ambiguous fragments intentionally yield no tags.
+                hashtag_text = build_fallback_hashtags(clean_text, lang_code)
 
                 fallback_clips_list.append({
                     "title": title,
