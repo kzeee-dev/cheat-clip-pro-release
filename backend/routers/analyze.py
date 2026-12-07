@@ -2220,6 +2220,12 @@ async def analyze_video(request: AnalyzeRequest):
                 elif caption and caption[-1] not in ".!?":
                     caption += "."
 
+                # Keep fallback quotes readable: prefer complete sentences and
+                # truncate only at a word boundary, never at an arbitrary byte/character.
+                key_quote = " ".join(sentences[:2]).strip() or clean_text
+                if len(key_quote) > 180:
+                    key_quote = key_quote[:180].rsplit(" ", 1)[0].rstrip(" ,.!?") + "…"
+
                 # AI is unavailable on this path; do not fabricate semantic tags
                 # by turning frequent spoken words or filler into hashtags.
                 hashtag_text = ""
@@ -2231,7 +2237,7 @@ async def analyze_video(request: AnalyzeRequest):
                     "hook_time": st,
                     "virality_score": 0,
                     "score_reason": ("Kandidat disusun dari transkrip karena layanan AI tidak tersedia; viralitas belum dinilai." if lang_code == "id" else "Transcript-based candidate; AI scoring is unavailable, so virality has not been rated."),
-                    "key_quotes": [clean_text[:80]],
+                    "key_quotes": [key_quote],
                     "title_suggestion": title_suggestion,
                     "caption_suggestion": caption,
                     "hashtag_suggestion": hashtag_text
