@@ -55,6 +55,8 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
         self.assertIn('hashtag_text = ""', self.analyze_source)
         self.assertIn('"virality_score": 0', self.analyze_source)
         self.assertIn("viralitas belum dinilai", self.analyze_source)
+        self.assertIn('"key_quotes": [key_quote]', self.analyze_source)
+        self.assertIn("never at an arbitrary byte/character", self.analyze_source)
 
     def test_transcript_sanitizer_removes_c1_controls_and_replacement_chars(self):
         self.assertEqual(
