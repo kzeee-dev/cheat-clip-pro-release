@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   frontend-build:
-    name: Frontend TypeScript and Vite build
+    name: Frontend TypeScript, Vite build, and npm audit report
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -34,6 +34,25 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Report npm vulnerability details
+        working-directory: frontend
+        run: |
+          npm audit --json > /tmp/ccp-npm-audit.json || true
+          node --input-type=commonjs -e '
+            const audit = require("/tmp/ccp-npm-audit.json");
+            console.log("AUDIT_TOTALS", JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+              const via = (item.via ?? []).map(v => typeof v === "string" ? v : v.title);
+              console.log("AUDIT_ITEM", JSON.stringify({
+                name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                via,
+                fixAvailable: item.fixAvailable
+              }));
+            }
+          '
       - name: Build frontend
         working-directory: frontend
         run: npm run build
