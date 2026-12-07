@@ -282,6 +282,61 @@ EN_STOPWORDS = {
     'much', 'many', 'very', 'still', 'never', 'always', 'today', 'tomorrow', 'yesterday'
 }
 
+ 
+FALLBACK_HASHTAG_STOPWORDS = {
+    # Speech fillers and transcript noise that are not useful topic labels.
+    "kayak", "nggak", "enggak", "gak", "ngga", "ga", "gitu", "gini",
+    "nih", "sih", "dong", "deh", "lah", "kan", "nah", "loh", "lho",
+    "eh", "eee", "em", "anu", "apa", "aja", "doang", "banget",
+    "kemarin", "sekarang", "tadi", "besok", "terus", "trus",
+    "keload", "loading", "masalah", "cerita", "orang", "video",
+    "thing", "things", "stuff", "something", "really", "like",
+    "yeah", "okay", "right", "well", "actually", "basically",
+}
+
+def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) -> str:
+    """Extract a few conservative topic terms; return empty when transcript has no clear topic."""
+    if not isinstance(text, str) or not text.strip() or max_tags <= 0:
+        return ""
+
+    tokens = re.findall(r"[^\\W\\d_]{4,}", text.lower(), flags=re.UNICODE)
+    lang = (language or "id").lower().split("-")[0]
+    stopwords = ID_STOPWORDS if lang == "id" else EN_STOPWORDS if lang == "en" else set()
+    blocked = stopwords | FALLBACK_HASHTAG_STOPWORDS
+    content = [(i, token) for i, token in enumerate(tokens) if token not in blocked]
+    if not content:
+        return ""
+
+    # Prefer adjacent two-word concepts (e.g. "nasi goreng") over generic single words.
+    candidates = []
+    for (left_i, left), (right_i, right) in zip(content, content[1:]):
+        if right_i == left_i + 1 and left != right:
+            candidates.append((left + right, 2.0, left_i))
+    candidates.extend((token, 1.0, i) for i, token in content)
+
+    counts = {}
+    for tag, weight, position in candidates:
+        if tag not in counts:
+            counts[tag] = [0, weight, position]
+        counts[tag][0] += 1
+    ranked = sorted(
+        counts.items(),
+        key=lambda item: (item[1][0] * item[1][1], -item[1][2]),
+        reverse=True,
+    )
+
+    selected = []
+    covered_words = set()
+    for tag, _score in ranked:
+        parts = (tag[:len(tag)//2], tag[len(tag)//2:]) if _score[1] == 2.0 else (tag,)
+        if any(part in covered_words for part in parts):
+            continue
+        selected.append("#" + tag)
+        covered_words.update(parts)
+        if len(selected) >= min(max_tags, 5):
+            break
+    return " ".join(selected)
+
 ES_STOPWORDS = {
     'de', 'la', 'que', 'el', 'en', 'y', 'a', 'los', 'del', 'se', 'las', 'por',
     'un', 'para', 'con', 'no', 'una', 'su', 'al', 'lo', 'como', 'más', 'pero',
