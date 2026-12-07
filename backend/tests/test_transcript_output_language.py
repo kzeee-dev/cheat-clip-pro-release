@@ -58,7 +58,7 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
 
     def test_transcript_sanitizer_removes_c1_controls_and_replacement_chars(self):
         self.assertEqual(
-            sanitize_transcript_text("Kayak nggak keload\\u009d keload \\ufffd 🙂"),
+            sanitize_transcript_text("Kayak nggak keload\u009d keload \ufffd 🙂"),
             "Kayak nggak keload keload 🙂",
         )
 
