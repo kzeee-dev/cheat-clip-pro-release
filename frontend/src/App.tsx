@@ -4892,7 +4892,7 @@ Transcript:
                     </span>
                   )}
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.45 }}>
-                    Transkrip asli tetap tersimpan. Untuk memasukkan subtitle ke video, pastikan gaya subtitle render tidak disetel ke None.
+                    {translatedTranscript.length > 0 ? 'Transkrip asli tetap tersimpan. Aktifkan opsi di atas untuk memakai terjemahan saat preview dan render.' : isTranslating ? 'Terjemahan sedang diproses. Transkrip asli tetap digunakan sampai hasil terjemahan siap.' : 'Transkrip asli tetap digunakan. Tekan Terjemahkan untuk membuat subtitle dalam bahasa pilihan.'}
                   </span>
                 </div>
               ) : null}
@@ -6304,7 +6304,7 @@ Transcript:
                           </span>
                         )}
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.45 }}>
-                          Transkrip asli tetap dipertahankan. Aktifkan pilihan di atas untuk memakai terjemahan saat preview dan render.
+                          {translatedTranscript.length > 0 ? 'Transkrip asli tetap tersimpan. Aktifkan opsi di atas untuk memakai terjemahan saat preview dan render.' : isTranslating ? 'Terjemahan sedang diproses. Transkrip asli tetap digunakan sampai hasil terjemahan siap.' : 'Transkrip asli tetap digunakan. Tekan Terjemahkan untuk membuat subtitle dalam bahasa pilihan.'}
                         </span>
                       </div>
                     ) : null}
@@ -6402,8 +6402,8 @@ Transcript:
                                   </div>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
-                                  <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
-                                    <span>{t.results.viralityBadge(clip.virality_score)}</span>
+                                  <div className={`score-badge ${result?.model?.startsWith('Transcript fallback') ? 'score-low' : clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
+                                    <span>{result?.model?.startsWith('Transcript fallback') ? t.results.viralityNotRated : t.results.viralityBadge(clip.virality_score)}</span>
                                   </div>
                                   {!!markedClips[`${clip.start_time}_${clip.end_time}`] && (
                                     <div style={{

@@ -206,6 +206,7 @@ export const id: Translations = {
     durationLabel: (dur: string) => `Durasi: ${dur}`,
     hookLabel: (hook: string) => `Hook: ${hook}`,
     viralityBadge: (score: number) => `${score}% Viralitas`,
+    viralityNotRated: "Belum dinilai (AI tidak tersedia)",
     markedBadge: "DITANDAI",
     copyTitleTooltip: "Salin Judul ke clipboard",
     copyCaptionTooltip: "Salin Keterangan ke clipboard",

@@ -194,6 +194,15 @@ def lowercase_hashtags_in_string(text: str) -> str:
         return text
     return re.sub(r'#\w+', lambda m: m.group(0).lower(), text)
 
+
+
+def sanitize_transcript_text(text: str) -> str:
+    """Remove non-printing control characters without damaging Unicode text or emoji."""
+    if not isinstance(text, str):
+        text = str(text or "")
+    text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffd]', '', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
 LANGUAGE_NAMES = {
     'id': 'Indonesian (Bahasa Indonesia)',
     'en': 'English',
@@ -250,7 +259,7 @@ ID_STOPWORDS = {
     'mau', 'ingin', 'pengen', 'bakal', 'akan', 'lagi', 'lg', 'sedang', 'masih', 'msh', 'terus', 'trus',
     'dulu', 'dl', 'kemarin', 'besok', 'nanti', 'ntar', 'sekarang', 'skrg', 'saat', 'ketika', 'waktu', 'pas',
     # Question words
-    'apa', 'apaan', 'apakah', 'siapa', 'kenapa', 'knp', 'ngapa', 'mengapa', 'gimana', 'bagaimana', 'dimana', 'kapan', 'berapa',
+    'apa', 'apaan', 'apakah', 'siapa', 'kenapa', 'knp', 'ngapa', 'mengapa', 'gimana', 'bagaimana', 'dimana', 'kapan', 'berapa', 'ini', 'itu',
     # Common speech verbs & concepts
     'jadi', 'adalah', 'ada', 'punya', 'tau', 'tahu', 'tonton', 'nonton', 'bilang', 'katanya',
     'kata', 'ngomong', 'bicara', 'bikin', 'buat', 'liat', 'lihat', 'pikir', 'kira', 'rasa', 'rasanya',
@@ -272,6 +281,84 @@ EN_STOPWORDS = {
     'where', 'who', 'should', 'must', 'said', 'say', 'tell', 'told', 'see', 'saw',
     'much', 'many', 'very', 'still', 'never', 'always', 'today', 'tomorrow', 'yesterday'
 }
+
+ 
+FALLBACK_HASHTAG_STOPWORDS = {
+    # Indonesian conversational fillers and generic transcript fragments.
+    "kayak", "nggak", "enggak", "gak", "ngga", "ga", "gitu", "gini",
+    "nih", "sih", "dong", "deh", "lah", "kan", "nah", "loh", "lho",
+    "eh", "eee", "em", "anu", "aja", "doang", "banget", "kemarin",
+    "sekarang", "tadi", "besok", "terus", "trus", "keload", "loading",
+    "masalah", "cerita", "orang", "video", "memang", "emang",
+    # English fillers, discourse markers, and generic fragments.
+    "like", "actually", "basically", "literally", "obviously", "honestly",
+    "seriously", "really", "very", "just", "okay", "yeah", "yep", "nope",
+    "well", "right", "anyway", "anyways", "stuff", "thing", "things",
+    "something", "anything", "everything", "someone", "somebody",
+    "gonna", "wanna", "gotta", "kinda", "sorta", "cause", "cuz",
+    "uh", "um", "hmm", "oh", "hey", "you", "know", "see", "look",
+    "today", "yesterday", "tomorrow", "people", "person", "video",
+}
+
+def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) -> str:
+    """Build restrained topic hashtags from transcript terms in Indonesian or English."""
+    if not isinstance(text, str) or not text.strip() or max_tags <= 0:
+        return ""
+
+    tokens = re.findall(r"[^\W\d_]{3,}", text.lower(), flags=re.UNICODE)
+    lang = (language or "id").lower().split("-")[0]
+    if lang not in ("id", "en"):
+        return ""
+
+    stopwords = ID_STOPWORDS if lang == "id" else EN_STOPWORDS
+    blocked = stopwords | FALLBACK_HASHTAG_STOPWORDS
+    content = [(i, token) for i, token in enumerate(tokens) if token not in blocked]
+    if not content:
+        return ""
+
+    counts = {}
+    first_seen = {}
+    for position, token in content:
+        counts[token] = counts.get(token, 0) + 1
+        first_seen.setdefault(token, position)
+
+    # A two-word phrase is used only when it appears repeatedly as a phrase.
+    bigrams = {}
+    for (left_i, left), (right_i, right) in zip(content, content[1:]):
+        if right_i == left_i + 1 and left != right:
+            phrase = left + right
+            if phrase not in bigrams:
+                bigrams[phrase] = [0, (left, right)]
+            bigrams[phrase][0] += 1
+
+    phrase_candidates = sorted(
+        (phrase for phrase, details in bigrams.items() if details[0] >= 2),
+        key=lambda phrase: (-bigrams[phrase][0], -len(phrase)),
+    )
+    selected = []
+    covered_words = set()
+    for phrase in phrase_candidates:
+        parts = bigrams[phrase][1]
+        if any(part in covered_words for part in parts):
+            continue
+        selected.append(phrase)
+        covered_words.update(parts)
+        if len(selected) >= min(max_tags, 5):
+            break
+
+    ranked = sorted(
+        counts,
+        key=lambda token: (counts[token], len(token) >= 5, -first_seen[token]),
+        reverse=True,
+    )
+    for token in ranked:
+        if token in covered_words or any(token in item or item in token for item in selected):
+            continue
+        selected.append(token)
+        if len(selected) >= min(max_tags, 5):
+            break
+
+    return " ".join("#" + token for token in selected)
 
 ES_STOPWORDS = {
     'de', 'la', 'que', 'el', 'en', 'y', 'a', 'los', 'del', 'se', 'las', 'por',

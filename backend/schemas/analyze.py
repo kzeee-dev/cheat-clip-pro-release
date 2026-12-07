@@ -34,7 +34,7 @@ class ViralClipGemini(BaseModel):
     key_quotes: List[str] = Field(description="1-2 verbatim quotes directly spoken in the clip, in the original language of the video without translation")
     title_suggestion: str = Field(default="", description="A distinct, specific, compelling alternative title under 8 words in the user-selected output language. Avoid generic placeholders, invented claims, and first-person narration. Ground it in this clip.")
     caption_suggestion: str = Field(default="", description="A natural, polished 1-2 sentence social caption in the user-selected output language, with a strong relevant opening and a concrete clip detail or takeaway. No filler, generic templates, invented claims, or first-person editor voice.")
-    hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, focused hashtags relevant to this clip topic in the user-selected output language. No duplicates, spam tags, or unrelated generic hashtags.")
+    hashtag_suggestion: str = Field(default="", description="Provide 3-6 distinct, natural hashtags naming this clip topic or niche in the user-selected output language. Never use spoken filler, conversational slang, pronouns, or frequent transcript words as tags. No duplicates, spam tags, or unrelated generic hashtags; return empty if no clear topic is supported.")
 
 class VideoAnalysis(BaseModel):
     summary: str = Field(description="1-2 sentence video summary in the user-selected output language, followed by 2-4 relevant hashtags.")

@@ -203,6 +203,7 @@ export const en = {
     durationLabel: (dur: string) => `Duration: ${dur}`,
     hookLabel: (hook: string) => `Hook: ${hook}`,
     viralityBadge: (score: number) => `${score}% Virality`,
+    viralityNotRated: "Not rated (AI unavailable)",
     markedBadge: "MARKED",
     copyTitleTooltip: "Copy Title to clipboard",
     copyCaptionTooltip: "Copy Caption to clipboard",
