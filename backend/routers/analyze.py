@@ -62,6 +62,7 @@ from backend.utils.text import (
     validate_transcript_language,
     extract_video_id,
     lowercase_hashtags_in_string,
+    sanitize_transcript_text,
     parse_manual_subtitles,
     sanitize_first_person_title,
     is_twitch_url,
@@ -213,7 +214,14 @@ def parse_lenient_json_analysis(raw_text: str, channel: str = "", lang_code: str
     try:
         clips_list = []
         summary_match = re.search(r'"summary"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"', clean_text)
-        summary = summary_match.group(1).encode().decode('unicode_escape') if summary_match else ""
+        if summary_match:
+            try:
+                summary = json.loads('"' + summary_match.group(1) + '"')
+            except (json.JSONDecodeError, TypeError):
+                summary = summary_match.group(1)
+            summary = sanitize_transcript_text(summary)
+        else:
+            summary = ""
 
         raw_clip_blocks = re.findall(r'\{[^{}]*?"(?:title|start_time)"[^{}]*?\}', clean_text, re.DOTALL)
         for block in raw_clip_blocks:
@@ -1412,6 +1420,11 @@ async def analyze_video(request: AnalyzeRequest):
         lang_name = output_lang_name
         logger.info('Detected source language: %s (%s); requested output language: %s (%s)', source_lang_name, source_lang_code, output_lang_name, output_lang_code)
 
+        # Remove invisible control bytes while preserving original spoken wording.
+        for line in enriched_transcript:
+            if isinstance(line, dict):
+                line['text'] = sanitize_transcript_text(line.get('text', ''))
+
         transcript_dump = []
         for line in enriched_transcript:
             eng = f"|{line['engagement']:.2f}" if heatmap and line['engagement'] > 0 else ""
@@ -2205,32 +2218,17 @@ async def analyze_video(request: AnalyzeRequest):
                 elif caption and caption[-1] not in ".!?":
                     caption += "."
 
-                # Rank topic words by frequency; no forced generic hashtags.
-                word_counts = {}
-                first_seen = {}
-
-                for word in re.findall(r"[A-Za-zÀ-ÿ0-9]+", clean_text.lower()):
-                    if len(word) < 4 or word in stopwords or word.isdigit():
-                        continue
-
-                    word_counts[word] = word_counts.get(word, 0) + 1
-                    if word not in first_seen:
-                        first_seen[word] = len(first_seen)
-
-                ranked_words = sorted(
-                    word_counts,
-                    key=lambda word: (-word_counts[word], first_seen[word])
-                )
-                hashtag_text = " ".join(
-                    "#" + word for word in ranked_words[:5]
-                )
+                # AI is unavailable on this path; do not fabricate semantic tags
+                # by turning frequent spoken words or filler into hashtags.
+                hashtag_text = ""
 
                 fallback_clips_list.append({
                     "title": title,
                     "start_time": st,
                     "end_time": et,
                     "hook_time": st,
-                    "virality_score": max(70, int(95 - i * 5)),
+                    "virality_score": 0,
+                    "score_reason": ("Kandidat disusun dari transkrip karena layanan AI tidak tersedia; viralitas belum dinilai." if lang_code == "id" else "Transcript-based candidate; AI scoring is unavailable, so virality has not been rated."),
                     "key_quotes": [clean_text[:80]],
                     "title_suggestion": title_suggestion,
                     "caption_suggestion": caption,
@@ -2353,11 +2351,11 @@ async def analyze_video(request: AnalyzeRequest):
                 clarity=_bounded_score(raw_clip.get('clarity', 0)),
                 shareability=_bounded_score(raw_clip.get('shareability', 0)),
                 score_reason=raw_clip.get('score_reason', ''),
-                key_quotes=(raw_clip.get('key_quotes') or []) if has_transcript else [],
-                transcript=" ".join(clip_lines) if has_transcript else "",
+                key_quotes=[sanitize_transcript_text(q) for q in (raw_clip.get('key_quotes') or []) if sanitize_transcript_text(q)] if has_transcript else [],
+                transcript=sanitize_transcript_text(" ".join(clip_lines)) if has_transcript else "",
                 title_suggestion=sanitize_first_person_title(raw_clip.get('title_suggestion', ''), channel, lang=lang_code),
-                caption_suggestion=caption_sug,
-                hashtag_suggestion=hashtag_sug
+                caption_suggestion=sanitize_transcript_text(caption_sug),
+                hashtag_suggestion=sanitize_transcript_text(hashtag_sug)
             ))
 
         # Enforce max constraint of ~200 clips for auto clip count
@@ -2387,7 +2385,7 @@ async def analyze_video(request: AnalyzeRequest):
         ]
 
         # Ensure hashtags are lowercase in the overall summary
-        clean_summary = lowercase_hashtags_in_string(analysis_data.get("summary", ""))
+        clean_summary = lowercase_hashtags_in_string(sanitize_transcript_text(analysis_data.get("summary", "")))
 
         final_result = AnalyzeResponse(
             video_id=video_id,
