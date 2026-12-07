@@ -284,53 +284,61 @@ EN_STOPWORDS = {
 
  
 FALLBACK_HASHTAG_STOPWORDS = {
-    # Speech fillers and transcript noise that are not useful topic labels.
+    # Indonesian conversational fillers and generic transcript fragments.
     "kayak", "nggak", "enggak", "gak", "ngga", "ga", "gitu", "gini",
     "nih", "sih", "dong", "deh", "lah", "kan", "nah", "loh", "lho",
-    "eh", "eee", "em", "anu", "apa", "aja", "doang", "banget",
-    "kemarin", "sekarang", "tadi", "besok", "terus", "trus",
-    "keload", "loading", "masalah", "cerita", "orang", "video",
-    "thing", "things", "stuff", "something", "really", "like",
-    "yeah", "okay", "right", "well", "actually", "basically",
+    "eh", "eee", "em", "anu", "aja", "doang", "banget", "kemarin",
+    "sekarang", "tadi", "besok", "terus", "trus", "keload", "loading",
+    "masalah", "cerita", "orang", "video", "memang", "emang",
+    # English fillers, discourse markers, and generic fragments.
+    "like", "actually", "basically", "literally", "obviously", "honestly",
+    "seriously", "really", "very", "just", "okay", "yeah", "yep", "nope",
+    "well", "right", "anyway", "anyways", "stuff", "thing", "things",
+    "something", "anything", "everything", "someone", "somebody",
+    "gonna", "wanna", "gotta", "kinda", "sorta", "cause", "cuz",
+    "uh", "um", "hmm", "oh", "hey", "you", "know", "see", "look",
+    "today", "yesterday", "tomorrow", "people", "person", "video",
 }
 
 def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) -> str:
-    """Extract a few conservative topic terms; return empty when transcript has no clear topic."""
+    """Build restrained topic hashtags from transcript terms in Indonesian or English."""
     if not isinstance(text, str) or not text.strip() or max_tags <= 0:
         return ""
 
-    tokens = re.findall(r"[^\W\d_]{4,}", text.lower(), flags=re.UNICODE)
+    tokens = re.findall(r"[^\W\d_]{3,}", text.lower(), flags=re.UNICODE)
     lang = (language or "id").lower().split("-")[0]
-    stopwords = ID_STOPWORDS if lang == "id" else EN_STOPWORDS if lang == "en" else set()
+    if lang not in ("id", "en"):
+        return ""
+
+    stopwords = ID_STOPWORDS if lang == "id" else EN_STOPWORDS
     blocked = stopwords | FALLBACK_HASHTAG_STOPWORDS
     content = [(i, token) for i, token in enumerate(tokens) if token not in blocked]
     if not content:
         return ""
 
-    # Prefer adjacent two-word concepts (e.g. "nasi goreng") over single words.
-    candidates = {}
-    for (left_i, left), (right_i, right) in zip(content, content[1:]):
-        if right_i == left_i + 1 and left != right:
-            tag = left + right
-            candidates.setdefault(tag, [0, 2.0, left_i, (left, right)])[0] += 1
+    # Rank meaningful repeated terms; do not concatenate unrelated adjacent words.
+    counts = {}
+    first_seen = {}
     for position, token in content:
-        candidates.setdefault(token, [0, 1.0, position, (token,)])[0] += 1
+        counts[token] = counts.get(token, 0) + 1
+        first_seen.setdefault(token, position)
 
     ranked = sorted(
-        candidates.items(),
-        key=lambda item: (item[1][0] * item[1][1], -item[1][2]),
+        counts,
+        key=lambda token: (counts[token], len(token) >= 5, -first_seen[token]),
         reverse=True,
     )
+
+    # Keep tags readable and avoid returning near-duplicate terms.
     selected = []
-    covered_words = set()
-    for tag, (_count, _weight, _position, parts) in ranked:
-        if any(part in covered_words for part in parts):
+    for token in ranked:
+        if any(token in existing or existing in token for existing in selected):
             continue
-        selected.append("#" + tag)
-        covered_words.update(parts)
+        selected.append(token)
         if len(selected) >= min(max_tags, 5):
             break
-    return " ".join(selected)
+
+    return " ".join("#" + token for token in selected)
 
 ES_STOPWORDS = {
     'de', 'la', 'que', 'el', 'en', 'y', 'a', 'los', 'del', 'se', 'las', 'por',
