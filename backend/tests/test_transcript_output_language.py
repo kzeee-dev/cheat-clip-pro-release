@@ -7,7 +7,7 @@ import ast
 import unittest
 from pathlib import Path
 
-from backend.utils.text import sanitize_transcript_text
+from backend.utils.text import build_fallback_hashtags, sanitize_transcript_text
 
 ROOT = Path(__file__).resolve().parents[2]
 ANALYZE_PATH = ROOT / "backend" / "routers" / "analyze.py"
@@ -51,8 +51,25 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
         self.assertIn("source_language: Optional[str]", self.schema_source)
         self.assertIn("output_language: Optional[str]", self.schema_source)
 
-    def test_fallback_does_not_fabricate_hashtags_or_viral_scores(self):
-        self.assertIn('hashtag_text = ""', self.analyze_source)
+    def test_fallback_builds_topic_hashtags_without_filler_words(self):
+        tags = build_fallback_hashtags(
+            "Cara membuat nasi goreng rumahan dengan bumbu sederhana. "
+            "Resep nasi goreng ini mudah dibuat.",
+            "id",
+        )
+        self.assertIn("#nasigoreng", tags)
+        self.assertNotRegex(tags, r"#(?:kayak|nggak|gitu|kemarin|masalah)\\b")
+        self.assertGreaterEqual(len(tags.split()), 2)
+
+    def test_fallback_leaves_hashtags_empty_when_topic_is_unclear(self):
+        tags = build_fallback_hashtags(
+            "Kayak nggak keload-keload gitu ini masalah yang sama kayak kemarin nah",
+            "id",
+        )
+        self.assertEqual(tags, "")
+
+    def test_fallback_does_not_fabricate_viral_scores(self):
+        self.assertIn("hashtag_text = build_fallback_hashtags(clean_text, lang_code)", self.analyze_source)
         self.assertIn('"virality_score": 0', self.analyze_source)
         self.assertIn("viralitas belum dinilai", self.analyze_source)
         self.assertIn('"key_quotes": [key_quote]', self.analyze_source)
