@@ -2,9 +2,10 @@
 # Multi-stage Dockerfile for CheatClip Pro (React + Vite + FastAPI + FFmpeg)
 # Build from the repository root: docker build -f frontend/Dockerfile .
 # ==============================================================================
- 
+
 # ── Stage 1: Build React Frontend ─────────────────────────────────────────────
-FROM node:20-alpine AS frontend-builder
+# Capacitor CLI and concurrently in package.json require Node.js >=22.
+FROM node:22-alpine AS frontend-builder
 WORKDIR /app
 
 # Install frontend dependencies from the frontend project
