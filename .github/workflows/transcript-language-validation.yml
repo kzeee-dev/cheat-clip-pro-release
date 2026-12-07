@@ -18,6 +18,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   frontend-build:
     name: Frontend TypeScript, Vite build, and npm audit report
@@ -31,6 +35,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Refresh lockfile for declared dependency overrides
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts --no-audit
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -104,6 +111,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Refresh lockfile for declared dependency overrides
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts --no-audit
       - name: Install current locked dependencies
         working-directory: frontend
         run: npm ci
@@ -121,27 +131,23 @@ jobs:
           npm ls tar --all
           node --input-type=commonjs -e '
             const audit = require("/tmp/ccp-post-fix-audit.json");
-            const remaining = Object.entries(audit.vulnerabilities ?? {});
-            const unsupported = remaining.filter(([name]) => name !== "tar");
-            console.log("POST_FIX_AUDIT_TOTALS", JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
-            if (unsupported.length) {
-              console.error("Unresolved vulnerabilities beyond the documented tar/Capacitor compatibility blocker:", unsupported.map(([name, item]) => ({name, severity: item.severity, range: item.range})));
+            const totals = audit.metadata?.vulnerabilities ?? {};
+            console.log("POST_FIX_AUDIT_TOTALS", JSON.stringify(totals));
+            if ((totals.total ?? 0) !== 0) {
+              console.error("Dependency audit is not clean:", Object.entries(audit.vulnerabilities ?? {}).map(([name, item]) => ({name, severity: item.severity, range: item.range})));
               process.exit(1);
             }
-            if (remaining.length) {
-              const tar = audit.vulnerabilities.tar;
-              if (!tar || tar.severity !== "high") {
-                console.error("Unexpected tar audit state:", tar);
-                process.exit(1);
-              }
-              console.warn("KNOWN_BLOCKER: tar remains vulnerable because Capacitor CLI 8.6.x requires tar ^7.5.3; tar 8.x is a breaking API change. Do not force an unverified override. Track upstream migration and keep this finding visible.");
-            } else {
-              console.log("DEPENDENCY_AUDIT_CLEAN");
-            }
+            console.log("DEPENDENCY_AUDIT_CLEAN");
           '
       - name: Verify frontend production build
         working-directory: frontend
         run: npm run build
+      - name: Verify Capacitor Android template extraction with patched tar
+        working-directory: frontend
+        run: |
+          npm ls @capacitor/cli tar
+          npx cap add android
+          npx cap sync android
       - name: Commit verified lockfile updates
         run: |
           if git diff --quiet -- frontend/package-lock.json; then
