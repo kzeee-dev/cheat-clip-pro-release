@@ -58,7 +58,7 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
             "id",
         )
         self.assertIn("#nasigoreng", tags)
-        self.assertNotRegex(tags, r"#(?:kayak|nggak|gitu|kemarin|masalah)\\b")
+        self.assertNotRegex(tags, r"#(?:kayak|nggak|gitu|kemarin|masalah)\b")
         self.assertGreaterEqual(len(tags.split()), 2)
 
     def test_fallback_leaves_hashtags_empty_when_topic_is_unclear(self):
