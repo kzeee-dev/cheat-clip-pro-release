@@ -66,9 +66,10 @@ jobs:
           test -f "$SYSROOT/usr/include/vulkan/vulkan.h"
           test -f "$VULKAN_STUB"
           test -n "$SPIRV_CONFIG"
+          SPIRV_HEADERS_DIR="$(dirname "$SPIRV_CONFIG")"
           echo "NDK=$NDK" >> "$GITHUB_ENV"
           echo "VULKAN_STUB=$VULKAN_STUB" >> "$GITHUB_ENV"
-          echo "SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CONFIG")" >> "$GITHUB_ENV"
+          echo "SPIRV_HEADERS_DIR=$SPIRV_HEADERS_DIR" >> "$GITHUB_ENV"
           cmake -S third_party/whisper.cpp -B build/android-arm64-vulkan -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
             -DCMAKE_BUILD_TYPE=Release \
