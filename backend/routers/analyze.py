@@ -1659,7 +1659,7 @@ async def analyze_video(request: AnalyzeRequest):
             f"- Avoid filler, awkward wording, empty hype, repetitive templates, and first-person editor narration.\n"
             f"- `hashtag_suggestion` must contain 3-6 distinct, focused hashtags relevant to the actual topic. Avoid duplicates and generic spam tags unless genuinely relevant.\n"
             f"- Hashtags must name the clip subject, concept, or niche; never turn spoken filler, slang, pronouns, or frequent transcript words into tags.\n"
-            f"- Prefer natural topic phrases over awkward single-word fragments; if no clear topic is supported, return an empty hashtag string.\\n"
+            f"- Prefer natural topic phrases over awkward single-word fragments; if no clear topic is supported, return an empty hashtag string.\n"
             f"- Make captions and hashtag sets meaningfully different across clips.\n"
             f"- Keep generated social copy in {output_lang_name}; preserve source-language dialogue and quotes verbatim. Never invent names, events, claims, dialogue, or context. In visual-only mode, describe only what the supplied frames visibly support.\n"
             f"\n"
