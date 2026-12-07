@@ -124,7 +124,13 @@ jobs:
           test -s artifacts/diagnostics/shared-libraries.txt
           grep -q 'ggml-vulkan' artifacts/diagnostics/shared-libraries.txt
           grep -q 'whisper' artifacts/diagnostics/shared-libraries.txt
-          printf 'Target: Android arm64-v8a, API 26\nWhisper source: ggml-org/whisper.cpp v1.9.6\nBackend requested: GGML_VULKAN=ON\nDevice GPU runtime verification: NOT YET PERFORMED\n' > artifacts/diagnostics/BUILD-STATUS.txt
+          LLVM_READelf="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for library in artifacts/android-arm64-vulkan/lib/*.so; do
+            "$LLVM_READelf" -h "$library" | grep -q 'AArch64'
+          done
+          "$LLVM_READelf" -d artifacts/android-arm64-vulkan/lib/libggml-vulkan.so | grep -q 'Shared library: \\[libvulkan.so\\]'
+          "$LLVM_READelf" -d artifacts/android-arm64-vulkan/lib/libwhisper.so | grep -q 'Shared library: \\[libggml-vulkan.so\\]'
+          printf 'Target: Android arm64-v8a, API 29\nWhisper source: ggml-org/whisper.cpp v1.9.6\nBackend requested: GGML_VULKAN=ON\nLibraries: AArch64 ELF; Vulkan loader dependency verified\nDevice GPU runtime verification: NOT YET PERFORMED\n' > artifacts/diagnostics/BUILD-STATUS.txt
 
       - name: Upload Android Vulkan native build
         uses: actions/upload-artifact@v4
