@@ -779,9 +779,8 @@ def transcribe_local_video_file(
 
     logger.info(f"Transcribing local file with Whisper: {p} (target_language={target_language})")
     whisper_prompt = (
-        "Transkrip video percakapan dalam Bahasa Indonesia." if target_language == "id"
-        else "Video dialogue transcript in English." if target_language == "en"
-        else "Transkrip video percakapan dalam Bahasa Indonesia atau English."
+        "Transcribe the spoken dialogue accurately in its original language. "
+        "Do not translate, summarize, or add words that are not spoken."
     )
     transcribe_kwargs: Dict[str, Any] = {
         "word_timestamps": False,  # Dialogue segment detection does not need word timestamps; avoids find_alignment DTW tensor shape mismatch

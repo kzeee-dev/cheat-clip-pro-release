@@ -492,11 +492,6 @@ async def analyze_video(request: AnalyzeRequest):
 
             # ── Step 3: Speech Recognition via Whisper AI ───────────────────
             expected_video_lang = None
-            req_lang = (request.transcript_language or "").lower().strip()
-            if req_lang in ("id", "in"):
-                expected_video_lang = "id"
-            elif req_lang == "en":
-                expected_video_lang = "en"
 
             if not request.subtitle_enabled:
                 transcript_lines = []
@@ -562,7 +557,7 @@ async def analyze_video(request: AnalyzeRequest):
 
                 try:
                     task = asyncio.create_task(
-                        asyncio.to_thread(transcribe_local_video_file, uploaded_file_path, whisper_progress, expected_video_lang)
+                        asyncio.to_thread(transcribe_local_video_file, uploaded_file_path, whisper_progress, None)
                     )
                     try:
                         while not task.done():
@@ -795,15 +790,10 @@ async def analyze_video(request: AnalyzeRequest):
                     })
 
                 expected_video_lang = None
-                req_lang = (request.transcript_language or "").lower().strip()
-                if req_lang in ("id", "in"):
-                    expected_video_lang = "id"
-                elif req_lang == "en":
-                    expected_video_lang = "en"
 
                 try:
                     w_task = asyncio.create_task(
-                        asyncio.to_thread(transcribe_local_video_file, audio_path, whisper_trans_progress, expected_video_lang)
+                        asyncio.to_thread(transcribe_local_video_file, audio_path, whisper_trans_progress, None)
                     )
                     while not w_task.done():
                         try:
@@ -856,11 +846,6 @@ async def analyze_video(request: AnalyzeRequest):
 
             channel = ""
             expected_video_lang = None
-            req_lang = (request.transcript_language or "").lower().strip()
-            if req_lang in ("id", "in"):
-                expected_video_lang = "id"
-            elif req_lang == "en":
-                expected_video_lang = "en"
 
             try:
                 metadata = await asyncio.to_thread(fetch_video_metadata, canonical_url, request.proxy, request.cookies)
@@ -1135,7 +1120,7 @@ async def analyze_video(request: AnalyzeRequest):
 
                             try:
                                 w_task = asyncio.create_task(
-                                    asyncio.to_thread(transcribe_local_video_file, audio_path, whisper_trans_progress, expected_video_lang)
+                                    asyncio.to_thread(transcribe_local_video_file, audio_path, whisper_trans_progress, None)
                                 )
                                 try:
                                     while not w_task.done():
@@ -1161,7 +1146,7 @@ async def analyze_video(request: AnalyzeRequest):
                                 transcript_lines = []
 
                             if transcript_lines:
-                                w_check = validate_transcript_language(transcript_lines, expected_video_lang=expected_video_lang, title=title)
+                                w_check = validate_transcript_language(transcript_lines, title=title)
                                 if not w_check['is_supported']:
                                     yield _sse({
                                         "error": (
@@ -1414,8 +1399,18 @@ async def analyze_video(request: AnalyzeRequest):
             })
             return
 
-        lang_name = detected_lang.get('name', 'English')
-        logger.info(f"Detected video language: {lang_name} ({lang_code}) - confidence {detected_lang.get('confidence', 0.0)}")
+        source_lang_code = lang_code
+        source_lang_name = detected_lang.get('name', 'English')
+        raw_output_language = (request.output_language or request.transcript_language or 'id').lower().strip()
+        if raw_output_language not in ('id', 'in', 'en'):
+            yield _sse({'error': 'Bahasa keluaran tidak valid. Pilih Bahasa Indonesia atau English.', 'status': 400})
+            return
+        output_lang_code = 'id' if raw_output_language in ('id', 'in') else 'en'
+        output_lang_name = 'Indonesian (Bahasa Indonesia)' if output_lang_code == 'id' else 'English'
+        # AI-generated copy and title sanitization follow the selected output language.
+        lang_code = output_lang_code
+        lang_name = output_lang_name
+        logger.info('Detected source language: %s (%s); requested output language: %s (%s)', source_lang_name, source_lang_code, output_lang_name, output_lang_code)
 
         transcript_dump = []
         for line in enriched_transcript:
@@ -1579,10 +1574,36 @@ async def analyze_video(request: AnalyzeRequest):
                 f"CRITICAL USER SEARCH FOCUS:\n"
                 f"The user specifically wants you to find clips matching the following query/theme: \"{request.custom_prompt.strip()}\".\n"
                 f"Prioritize and tailor your selection of viral clips to fit this request, while still ensuring they make good standalone clips.\n"
-                f"IMPORTANT: Regardless of the language this query was typed in, your generated titles, summaries, quotes, and captions MUST REMAIN IN THE VIDEO'S SPOKEN LANGUAGE ({lang_name}). DO NOT translate the video's content to match the language of the search query.\n\n"
+                f"IMPORTANT: Regardless of the language this query was typed in, generated titles, summaries, score reasons, captions, and hashtags MUST use the USER-SELECTED OUTPUT LANGUAGE ({output_lang_name}). Do not let the search query language override that choice. Keep key_quotes verbatim in the ORIGINAL SPOKEN LANGUAGE ({source_lang_name}); keep transcript dialogue and timestamps unchanged.\n\n"
             )
 
         channel_context = f"- Channel / Host / Creator: {channel}\n" if channel else ""
+
+        attribution_instruction = (
+            "3. TRANSCRIPT MODE: Attribute statements only to speakers supported by the transcript or explicitly identified video context.\n"
+            if has_transcript else
+            "3. VISUAL-ONLY MODE: Do not identify visible people or infer names, jobs, titles, or roles from appearance, channel name, or metadata.\n"
+        )
+        attribution_detail = (
+            "   - Use a speaker name only when explicitly supported by the transcript or video context.\n   - If identity is uncertain, use objective framing without naming or assigning a role.\n"
+            if has_transcript else
+            "   - Use neutral descriptions of visible people, objects, and settings only when directly supported by the frames.\n   - Do not attribute statements, opinions, dialogue, or expertise to anyone.\n"
+        )
+        transcript_section = (
+            "Transcript (start|end[|interest] text):" if has_transcript
+            else "Visual evidence: timestamped real video frames are attached; no transcript is available."
+        )
+        transcript_body = transcript_text if has_transcript else "[No transcript available.]"
+        evidence_rules = (
+            "Rules: use exact seconds from transcript; clips must start/end at sentence boundaries; do not overlap."
+            if has_transcript else
+            "Rules: use attached frame timestamps only as approximate visual anchors. Do not claim exact event timing or infer motion between still frames. Choose conservative clip ranges within the requested bounds; do not invent events."
+        )
+        emotional_impact_guidance = (
+            "observable humor, surprise, tension, empathy, inspiration, or other emotional response in the transcript."
+            if has_transcript else
+            "only emotions or expressions directly visible in the supplied frames; do not guess internal feelings."
+        )
 
         prompt = (
             f"You are an expert viral video clip editor finding top clip candidates for TikTok, Instagram Reels, and YouTube Shorts.\n"
@@ -1593,25 +1614,20 @@ async def analyze_video(request: AnalyzeRequest):
             f"{channel_context}"
             f"- Video Duration: {int(start_bound)}s to {int(end_bound)}s (Total: {int(duration)}s) | Target clip length: {dur_range}\n"
             f"- Heatmap: {heatmap_note}\n"
-            f"- DETECTED VIDEO SPOKEN LANGUAGE: {lang_name} (Code: '{lang_code}')\n\n"
+            f"- DETECTED VIDEO SPOKEN LANGUAGE: {source_lang_name} (Code: '{source_lang_code}')\n"
             f"================================================================================\n"
-            f"CRITICAL MANDATORY LANGUAGE RULE (ZERO TRANSLATION):\n"
+            f"MANDATORY OUTPUT LANGUAGE RULE:\n"
             f"================================================================================\n"
-            f"THE MAIN SPOKEN LANGUAGE OF THIS VIDEO IS: {lang_name.upper()} (Language Code: '{lang_code}').\n"
-            f"YOU MUST GENERATE 100% OF ALL CONTENT STRICTLY AND EXCLUSIVELY IN {lang_name.upper()}.\n\n"
-            f"1. NEVER TRANSLATE TO ANY OTHER LANGUAGE!\n"
-            f"   - If the video is in English -> ALL titles, title suggestions, summaries, captions, hashtags, and quotes MUST BE 100% IN ENGLISH. Do NOT write Indonesian, Spanish, or any other language!\n"
-            f"   - If the video is in Indonesian -> ALL titles, title suggestions, summaries, captions, hashtags, and quotes MUST BE 100% IN INDONESIAN. Do NOT write English, Arabic, or any other language!\n"
-            f"   - CRITICAL GUARD FOR INDONESIAN VIDEOS: If speakers use occasional Arabic loanwords or Islamic greetings/phrases (e.g., 'Assalamu\'alaikum', 'Bismillah', 'Alhamdulillah', 'Insya Allah', or Arabic quotes), DO NOT TRANSLATE INTO ARABIC! The video language is 100% BAHASA INDONESIA. All titles, suggestions, and captions MUST be written strictly in BAHASA INDONESIA.\n"
-            f"   - If the video is in another language -> ALL output MUST strictly match that language.\n"
-            f"   - Even if the user's prompt or search query was written in another language, your output MUST REMAIN 100% IN {lang_name.upper()}.\n"
-            f"2. Strict field requirements in {lang_name.upper()}:\n"
-            f"   - `summary`: In {lang_name.upper()}.\n"
-            f"   - `title`: Catchy title in {lang_name.upper()}, max 8 words.\n"
-            f"   - `title_suggestion`: Alternative title in {lang_name.upper()}.\n"
-            f"   - `caption_suggestion`: Engaging social caption in {lang_name.upper()}.\n"
-            f"   - `hashtag_suggestion`: Relevant hashtags in {lang_name.upper()}.\n"
-            f"   - `key_quotes`: {'MUST be an empty array because no transcript is available.' if not has_transcript else f'MUST be verbatim spoken quotes directly from the transcript in {lang_name.upper()}.'}\n"
+            f"- ORIGINAL SPOKEN LANGUAGE: {source_lang_name} (Code: '{source_lang_code}').\n"
+            f"- USER-SELECTED OUTPUT LANGUAGE: {output_lang_name} (Code: '{output_lang_code}').\n"
+            f"- Write summary, titles, title suggestions, score reasons, captions, and hashtags strictly in {output_lang_name.upper()}.\n"
+            f"- Do not let the source audio language or the user prompt override the selected output language.\n"
+            f"- Translate ideas faithfully when needed; never invent names, facts, events, claims, or context.\n"
+            f"- Keep key_quotes verbatim in the ORIGINAL spoken language ({source_lang_name}); never translate or paraphrase them.\n"
+            f"- Keep transcript and source dialogue in its original language ({source_lang_name}).\n"
+            f"- For Indonesian output, retain natural Bahasa Indonesia even when the source contains Arabic greetings or loanwords; do not switch output to Arabic.\n"
+            f"- Required fields summary, title, title_suggestion, score_reason, caption_suggestion, and hashtag_suggestion must use {output_lang_name}.\n"
+            f"- key_quotes: {'MUST be an empty array because no transcript is available.' if not has_transcript else f'MUST be verbatim spoken quotes directly from the source transcript in {source_lang_name}.'}\n"
             f"================================================================================\n\n"
             f"{duration_instruction}\n\n"
             f"{clip_count_instruction}\n\n"
@@ -1619,8 +1635,8 @@ async def analyze_video(request: AnalyzeRequest):
             f"CRITICAL TITLE & ATTRIBUTION RULES (NO FIRST-PERSON 'I' OR 'ME'):\n"
             f"1. NEVER write clip titles using first-person pronouns such as I, me, my, saya, aku, or gue.\n"
             f"2. The user is a third-party editor, NOT the person in the video. Never present the user's personal opinion or experience as the video's content.\n"
-            f"{'3. TRANSCRIPT MODE: Attribute statements only to speakers supported by the transcript or explicitly identified video context.\n' if has_transcript else '3. VISUAL-ONLY MODE: Do not identify visible people or infer names, jobs, titles, or roles from appearance, channel name, or metadata.\n'}"
-            f"{'   - Use a speaker name only when explicitly supported by the transcript or video context.\n   - If identity is uncertain, use objective framing without naming or assigning a role.\n' if has_transcript else '   - Use neutral descriptions of visible people, objects, and settings only when directly supported by the frames.\n   - Do not attribute statements, opinions, dialogue, or expertise to anyone.\n'}"
+            f"{attribution_instruction}"
+            f"{attribution_detail}"
             f"4. Keep titles concise, engaging, and under 8 words.\n\n"
             f"CREATIVE SOCIAL COPYWRITING RULES (MANDATORY):\n"
             f"- Make every title specific to the actual clip's strongest idea, surprising detail, useful insight, conflict, or memorable moment.\n"
@@ -1630,19 +1646,19 @@ async def analyze_video(request: AnalyzeRequest):
             f"- Avoid filler, awkward wording, empty hype, repetitive templates, and first-person editor narration.\n"
             f"- `hashtag_suggestion` must contain 3-6 distinct, focused hashtags relevant to the actual topic. Avoid duplicates and generic spam tags unless genuinely relevant.\n"
             f"- Make captions and hashtag sets meaningfully different across clips.\n"
-            f"- Match the video's spoken language. Never invent names, events, claims, dialogue, or context. In visual-only mode, describe only what the supplied frames visibly support.\n"
+            f"- Keep generated social copy in {output_lang_name}; preserve source-language dialogue and quotes verbatim. Never invent names, events, claims, dialogue, or context. In visual-only mode, describe only what the supplied frames visibly support.\n"
             f"\n"
-            f"{'Transcript (start|end[|interest] text):' if has_transcript else 'Visual evidence: timestamped real video frames are attached; no transcript is available.'}\n---\n{transcript_text if has_transcript else '[No transcript available.]'}\n---\n\n"
-            f"{'Rules: use exact seconds from transcript; clips must start/end at sentence boundaries; do not overlap.' if has_transcript else 'Rules: use attached frame timestamps only as approximate visual anchors. Do not claim exact event timing or infer motion between still frames. Choose conservative clip ranges within the requested bounds; do not invent events.'}\n"
+            f"{transcript_section}\n---\n{transcript_body}\n---\n\n"
+            f"{evidence_rules}\n"
             f"VIRAL INTELLIGENCE SCORING (MANDATORY, EVIDENCE-BASED):\n"
             f"Score each candidate across five dimensions from 0 to 100:\n"
             f"- hook_strength: immediate curiosity, surprising claim, strong question, conflict, or compelling opening. Judge the actual first seconds, not a hypothetical rewritten hook.\n"
-            f"- emotional_impact: {'observable humor, surprise, tension, empathy, inspiration, or other emotional response in the transcript.' if has_transcript else 'only emotions or expressions directly visible in the supplied frames; do not guess internal feelings.'}\n"
+            f"- emotional_impact: {emotional_impact_guidance}\n"
             f"- standalone_value: whether the clip has enough setup, context, and payoff to make sense without the full video. Penalize missing context and cut-off thoughts.\n"
             f"- clarity: how clearly and specifically the main idea is communicated.\n"
             f"- shareability: whether a viewer has a concrete reason to share, discuss, save, or react to this moment.\n"
             f"Calculate virality_score using this weighted formula: hook_strength 25%, emotional_impact 20%, standalone_value 25%, clarity 15%, shareability 15%. Round to the nearest integer. Do not inflate scores: a score above 90 requires exceptional evidence across most dimensions; ordinary useful moments should score lower.\n"
-            f"Provide score_reason in {lang_name}, one concise sentence grounded in the {'transcript' if has_transcript else 'visible frame evidence and available activity signals'}. Do not claim actual views, retention, or future virality. Audio-energy heatmap is only a weak engagement proxy, not actual viewer retention.\n"
+            f"Provide score_reason in {output_lang_name}, one concise sentence grounded in the {'transcript' if has_transcript else 'visible frame evidence and available activity signals'}. Do not claim actual views, retention, or future virality. Audio-energy heatmap is only a weak engagement proxy, not actual viewer retention.\n"
             f"Prefer a few genuinely strong candidates over padding the list with weak moments. Ensure hook_time points to the real hook inside the selected clip.\n\n"
             f"Return clips sorted by virality_score desc."
         )
@@ -1657,9 +1673,9 @@ async def analyze_video(request: AnalyzeRequest):
             "step_progress": 10,
             "overall_progress": 72,
             "stage": "Language & Context Assembly",
-            "detail": f"Source language: {lang_name} ({lang_code}). Aligning {len(transcript_dump)} dialogue segments for {requested_model}...",
+            "detail": f"Source: {source_lang_name} ({source_lang_code}); output: {output_lang_name} ({output_lang_code}). Aligning {len(transcript_dump)} dialogue segments for {requested_model}...",
             "model": requested_model,
-            "message": f"Verified language: {lang_name}. Zero-translation rule enforced for {requested_model}."
+            "message": f"Source language detected; AI output set to {output_lang_name} for {requested_model}."
         })
 
         # ── Step 4: AI Model API call (Gemini or OpenRouter) with dynamic fallback and retry ───
@@ -2384,7 +2400,9 @@ async def analyze_video(request: AnalyzeRequest):
             transcript=response_transcript,
             model=successful_model or requested_model,
             video_url=video_url,
-            source_type=source_type
+            source_type=source_type,
+            source_language=source_lang_code if has_transcript else None,
+            output_language=output_lang_code
         )
 
         result_payload = final_result.model_dump()

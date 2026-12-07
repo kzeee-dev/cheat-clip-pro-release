@@ -1,0 +1,16 @@
+# Keep the Docker build context small and exclude local state/secrets.
+.git
+.github
+**/node_modules
+**/dist
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.*
+**/temp
+**/temp_clips
+**/exports
+**/uploads
+**/*.log

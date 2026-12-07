@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { HeatmapTimeline } from './components/HeatmapTimeline';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 const ClipStudioSection = lazy(() => import('./components/ClipStudioSection').then(module => ({ default: module.ClipStudioSection })));
@@ -399,9 +399,6 @@ export default function App() {
   // Translation is separate; original transcript is never modified.
   const [translatedTranscript, setTranslatedTranscript] = useState<TranscriptLine[]>([]);
   const [useTranslatedSubtitles, setUseTranslatedSubtitles] = useState(false);
-  const [translationTarget, setTranslationTarget] = useState(() =>
-    localStorage.getItem('cheat_clip_translation_target') || 'Indonesian'
-  );
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [activeClip, setActiveClip] = useState<ViralClip | null>(null);
@@ -412,6 +409,22 @@ export default function App() {
     setUseTranslatedSubtitles(false);
     setTranslationError(null);
   }, [result?.video_id]);
+
+  useEffect(() => {
+    setTranslatedTranscript([]);
+    setUseTranslatedSubtitles(false);
+    setTranslationError(null);
+  }, [transcriptLanguage]);
+
+  // Invalidate before paint so stale responses cannot win after a committed context change.
+  const translationRequestIdRef = useRef(0);
+  useLayoutEffect(() => {
+    translationRequestIdRef.current += 1;
+    setIsTranslating(false);
+    return () => {
+      translationRequestIdRef.current += 1;
+    };
+  }, [result?.video_id, result?.transcript, transcriptLanguage, apiProvider, apiKey, openRouterKey, selectedModel, openRouterModel]);
 
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const [leftPanelHeight, setLeftPanelHeight] = useState<number | null>(null);
@@ -544,13 +557,16 @@ export default function App() {
     return true;
   }, [sourceMode, result?.source_type, result?.video_id, result?.video_url]);
 
-  const handleTranslateTranscript = async () => {
-    if (!result?.transcript?.length) {
+  const handleTranslateTranscript = useCallback(async (): Promise<boolean> => {
+    const sourceTranscript = result?.transcript;
+    if (!sourceTranscript?.length) {
       setTranslationError('Belum ada transkrip untuk diterjemahkan.');
-      return;
+      return false;
     }
 
     const provider = apiProvider;
+    const targetLanguage = transcriptLanguage === 'id' ? 'Indonesian' : 'English';
+    const model = provider === 'gemini' ? 'gemini-3.8-flash' : openRouterModel;
     const cleanKey = (provider === 'gemini' ? apiKey : openRouterKey).trim();
     if (!cleanKey) {
       setTranslationError(
@@ -558,9 +574,10 @@ export default function App() {
           ? 'Gemini API key belum diisi di AI Engine Settings.'
           : 'OpenRouter API key belum diisi di AI Engine Settings.'
       );
-      return;
+      return false;
     }
 
+    const requestId = ++translationRequestIdRef.current;
     setIsTranslating(true);
     setTranslationError(null);
 
@@ -576,29 +593,79 @@ export default function App() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          transcript: result.transcript,
-          target_language: translationTarget,
+          transcript: sourceTranscript,
+          target_language: targetLanguage,
           provider,
-          model: provider === 'gemini' ? 'gemini-3.8-flash' : openRouterModel,
+          model,
         }),
       });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'Terjemahan gagal diproses.');
       if (!Array.isArray(data.translations) ||
-          data.translations.length !== result.transcript.length) {
+          data.translations.length !== sourceTranscript.length) {
         throw new Error('Jumlah baris hasil terjemahan tidak cocok dengan transkrip asli.');
       }
 
+      if (requestId !== translationRequestIdRef.current) return false;
       setTranslatedTranscript(data.translations as TranscriptLine[]);
       setUseTranslatedSubtitles(true);
       setTranslationError(null);
+      return true;
     } catch (err: any) {
+      if (requestId !== translationRequestIdRef.current) return false;
       setTranslationError(err?.message || 'Terjadi kesalahan saat menerjemahkan.');
+      return false;
     } finally {
-      setIsTranslating(false);
+      if (requestId === translationRequestIdRef.current) {
+        setIsTranslating(false);
+      }
     }
-  };
+  }, [result?.transcript, apiProvider, apiKey, openRouterKey, transcriptLanguage, openRouterModel]);
+
+  const autoTranslationKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!result?.transcript?.length || !result.source_language) return;
+
+    // Subtitle translation follows the current Mode Transkrip selection.
+    if (result.source_language === transcriptLanguage) {
+      autoTranslationKeyRef.current = null;
+      setTranslatedTranscript([]);
+      setUseTranslatedSubtitles(false);
+      return;
+    }
+
+    const cleanKey = (apiProvider === 'gemini' ? apiKey : openRouterKey).trim();
+    if (!cleanKey) return; // Do not lock the attempt; retry when the user supplies a key.
+
+    const modelKey = apiProvider === 'gemini' ? selectedModel : openRouterModel;
+    const translationKey = [
+      result.video_id,
+      result.source_language,
+      transcriptLanguage,
+      apiProvider,
+      modelKey,
+    ].join(':');
+
+    if (autoTranslationKeyRef.current === translationKey) return;
+    autoTranslationKeyRef.current = translationKey;
+    void handleTranslateTranscript().then((succeeded) => {
+      if (!succeeded && autoTranslationKeyRef.current === translationKey) {
+        autoTranslationKeyRef.current = null;
+      }
+    });
+  }, [
+    result?.video_id,
+    result?.source_language,
+    transcriptLanguage,
+    apiProvider,
+    apiKey,
+    openRouterKey,
+    selectedModel,
+    openRouterModel,
+    handleTranslateTranscript,
+  ]);
 
   const handleStartBatchRender = async (settings: RenderSettings, forceProceed = false) => {
     if (!result) return;
@@ -2073,8 +2140,8 @@ export default function App() {
       const promptSuffix = customPrompt.trim() ? `_prompt_${customPrompt.trim().replace(/[^a-zA-Z0-9]/g, '_')}` : '';
       const modelSuffix = `_provider_${apiProvider}_model_${apiProvider === 'openrouter' ? openRouterModel : selectedModel}`;
       const clipsSuffix = clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`;
-      const langSuffix = subtitlesSource === 'youtube' ? `_lang_${transcriptLanguage}` : '';
-      const cacheKey = `cheat_clip_cache_${videoId}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}`;
+      const langSuffix = `_lang_${transcriptLanguage}`;
+      const cacheKey = `cheat_clip_cache_${videoId}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}_output_v2`;
 
       const cachedData = localStorage.getItem(cacheKey);
       if (cachedData) {
@@ -2168,7 +2235,8 @@ export default function App() {
           range_end: rangeEndSecs,
           subtitles: subtitlesSource === 'manual' ? manualSubtitlesContent : undefined,
           subtitles_filename: subtitlesSource === 'manual' ? manualSubtitlesFileName : undefined,
-          transcript_language: subtitlesSource === 'youtube' ? transcriptLanguage : undefined,
+          output_language: transcriptLanguage,
+          transcript_language: transcriptLanguage,
           target_clip_count: clipCountMode === 'auto' ? 'auto' : targetClipCount,
           cookies: userCookies || undefined,
         }),
@@ -2274,9 +2342,9 @@ export default function App() {
           const promptSuffix = customPrompt.trim() ? `_prompt_${customPrompt.trim().replace(/[^a-zA-Z0-9]/g, '_')}` : '';
           const modelSuffix = `_provider_${apiProvider}_model_${apiProvider === 'openrouter' ? openRouterModel : selectedModel}`;
           const clipsSuffix = clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`;
-          const langSuffix = subtitlesSource === 'youtube' ? `_lang_${transcriptLanguage}` : '';
-          const targetCacheKey = `cheat_clip_cache_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}`;
-          const tsKey = `cheat_clip_ts_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}`;
+          const langSuffix = `_lang_${transcriptLanguage}`;
+          const targetCacheKey = `cheat_clip_cache_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}_output_v2`;
+          const tsKey = `cheat_clip_ts_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}_output_v2`;
 
           // Ensure persisted cache stores durable server URL, not temporary blob URL
           const persistData = {
@@ -4725,15 +4793,15 @@ Transcript:
                 )}
               </div>
 
-              {subtitlesSource === 'youtube' && (
+              {(
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.25rem', padding: '0.75rem 0.9rem', background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-color)', borderRadius: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.75 }}><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                      <span>{t.form.transcriptLanguage}</span>
+                      <span>Bahasa keluaran AI</span>
                     </label>
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {t.form.transcriptLanguageHint}
+                      Audio dideteksi otomatis. Pilihan ini dipakai untuk hasil analisis dan terjemahan subtitle.
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', width: '100%', maxWidth: '440px' }}>
@@ -4781,32 +4849,20 @@ Transcript:
                 </div>
               )}
 
-              {subtitlesSource === 'youtube' && result?.transcript?.length ? (
+              {result?.transcript?.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', padding: '0.85rem', border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.025)' }}>
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                     Terjemahan subtitle AI
                   </label>
                   <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
                     <select
-                      value={translationTarget}
-                      onChange={(e) => {
-                        setTranslationTarget(e.target.value);
-                        localStorage.setItem('cheat_clip_translation_target', e.target.value);
-                        setTranslatedTranscript([]);
-                        setUseTranslatedSubtitles(false);
-                      }}
-                      disabled={isTranslating}
+                      value={transcriptLanguage === 'id' ? 'Indonesian' : 'English'}
+                      disabled
                       className="form-input"
                       style={{ flex: '1 1 180px', minWidth: 0 }}
                     >
                       <option value="Indonesian">Bahasa Indonesia</option>
                       <option value="English">English</option>
-                      <option value="Japanese">日本語</option>
-                      <option value="Korean">한국어</option>
-                      <option value="Spanish">Español</option>
-                      <option value="French">Français</option>
-                      <option value="Portuguese">Português</option>
-                      <option value="Arabic">العربية</option>
                     </select>
                     <button
                       type="button"
@@ -6212,26 +6268,14 @@ Transcript:
                         </label>
                         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                           <select
-                            value={translationTarget}
-                            onChange={(e) => {
-                              setTranslationTarget(e.target.value);
-                              localStorage.setItem('cheat_clip_translation_target', e.target.value);
-                              setTranslatedTranscript([]);
-                              setUseTranslatedSubtitles(false);
-                            }}
-                            disabled={isTranslating}
-                            className="form-input"
-                            style={{ flex: '1 1 180px', minWidth: 0 }}
-                          >
-                            <option value="Indonesian">Bahasa Indonesia</option>
-                            <option value="English">English</option>
-                            <option value="Japanese">日本語</option>
-                            <option value="Korean">한국어</option>
-                            <option value="Spanish">Español</option>
-                            <option value="French">Français</option>
-                            <option value="Portuguese">Português</option>
-                            <option value="Arabic">العربية</option>
-                          </select>
+                      value={transcriptLanguage === 'id' ? 'Indonesian' : 'English'}
+                      disabled
+                      className="form-input"
+                      style={{ flex: '1 1 180px', minWidth: 0 }}
+                    >
+                      <option value="Indonesian">Bahasa Indonesia</option>
+                      <option value="English">English</option>
+                    </select>
                           <button
                             type="button"
                             className="duration-btn active"
@@ -6677,13 +6721,12 @@ Transcript:
               </div>
 
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '1.25rem' }}>
-                Cheat Clip Pro akan mengambil subtitle/transkrip otomatis dari YouTube sesuai bahasa yang Anda pilih.
-                Pastikan audio video ini sesuai agar deteksi momen viral AI tidak meleset:
+                Whisper akan mendeteksi bahasa asli audio secara otomatis. Pilihan di bawah hanya menentukan bahasa hasil AI dan terjemahan subtitle:
               </p>
 
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
-                  &gt; PILIHAN TARGET BAHASA TRANSKRIP:
+                  &gt; PILIHAN BAHASA KELUARAN AI:
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <button
