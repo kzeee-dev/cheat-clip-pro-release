@@ -1577,7 +1577,33 @@ async def analyze_video(request: AnalyzeRequest):
                 f"IMPORTANT: Regardless of the language this query was typed in, generated titles, summaries, score reasons, captions, and hashtags MUST use the USER-SELECTED OUTPUT LANGUAGE ({output_lang_name}). Do not let the search query language override that choice. Keep key_quotes verbatim in the ORIGINAL SPOKEN LANGUAGE ({source_lang_name}); keep transcript dialogue and timestamps unchanged.\n\n"
             )
 
-        channel_context = f"- Channel / Host / Creator: {channel}\n" if channel else ""
+        channel_context = f"- Channel / Host / Creator: {channel}\\n" if channel else ""
+
+        attribution_instruction = (
+            "3. TRANSCRIPT MODE: Attribute statements only to speakers supported by the transcript or explicitly identified video context.\\n"
+            if has_transcript else
+            "3. VISUAL-ONLY MODE: Do not identify visible people or infer names, jobs, titles, or roles from appearance, channel name, or metadata.\\n"
+        )
+        attribution_detail = (
+            "   - Use a speaker name only when explicitly supported by the transcript or video context.\\n   - If identity is uncertain, use objective framing without naming or assigning a role.\\n"
+            if has_transcript else
+            "   - Use neutral descriptions of visible people, objects, and settings only when directly supported by the frames.\\n   - Do not attribute statements, opinions, dialogue, or expertise to anyone.\\n"
+        )
+        transcript_section = (
+            "Transcript (start|end[|interest] text):" if has_transcript
+            else "Visual evidence: timestamped real video frames are attached; no transcript is available."
+        )
+        transcript_body = transcript_text if has_transcript else "[No transcript available.]"
+        evidence_rules = (
+            "Rules: use exact seconds from transcript; clips must start/end at sentence boundaries; do not overlap."
+            if has_transcript else
+            "Rules: use attached frame timestamps only as approximate visual anchors. Do not claim exact event timing or infer motion between still frames. Choose conservative clip ranges within the requested bounds; do not invent events."
+        )
+        emotional_impact_guidance = (
+            "observable humor, surprise, tension, empathy, inspiration, or other emotional response in the transcript."
+            if has_transcript else
+            "only emotions or expressions directly visible in the supplied frames; do not guess internal feelings."
+        )
 
         prompt = (
             f"You are an expert viral video clip editor finding top clip candidates for TikTok, Instagram Reels, and YouTube Shorts.\n"
