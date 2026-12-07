@@ -50,3 +50,13 @@ The backend runs inside Ubuntu PRoot and cannot directly call Android app JNI. A
 - No CUDA, cuDNN, cuBLAS, NCCL, NVSHMEM, or NVIDIA packages.
 - Do not merge PR #4 or this feature branch without user approval.
 - This checkpoint records the verified findings and proposed architecture only; GPU integration is not yet implemented and no APK is claimed.
+
+
+## CI build iteration — 2026-12-07
+
+- Run #2 reached compilation after the SPIRV-Headers path fix.
+- Configure passed; shader generation and ARM64 CPU backend compilation passed.
+- Vulkan C++ compilation then failed because the Android NDK Vulkan headers do not provide `vulkan/vulkan.hpp`.
+- Workflow fix committed separately: checkout pinned Khronos Vulkan-Headers `v1.4.321` and add its `include` directory to the C++ include path.
+- Fix commit: `6f63472967bbd7f6e2eede161fb4f9ebe08d30bb`.
+- The new workflow revision has been verified in the branch. A CI run for this revision is still pending; no native artifact or APK is available yet.
