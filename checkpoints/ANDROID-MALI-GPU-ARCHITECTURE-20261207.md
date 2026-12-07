@@ -1,0 +1,52 @@
+# Android Mali-G78 Whisper GPU — implementation checkpoint
+
+Date: 2026-12-07
+Branch: `feat/android-mali-whisper-vulkan`
+Base: `f2a705ccb4ae9f383ac7812da936b1a2a1090a43`
+
+## Verified device facts
+
+- Device family: Samsung Galaxy S21 FE, Exynos 2100, ARM64.
+- Android reports `ro.hardware.vulkan=mali`.
+- Vendor Vulkan driver exists at `/vendor/lib64/hw/vulkan.mali.so`.
+- Vendor GLES library exists at `/vendor/lib64/egl/libGLES_mali.so`.
+- Vendor feature XML advertises Vulkan API 1.1 (version 4198400).
+- Termux `vulkaninfo` sees only Mesa `llvmpipe` using `lvp_icd.aarch64.json`; this is CPU software rendering, not Mali.
+- Trying Android system loader via `LD_LIBRARY_PATH` and a temporary symlink still resulted in llvmpipe.
+- Do not replace Termux Vulkan symlinks or modify Android vendor/system libraries.
+
+## Repository facts
+
+- Frontend is Capacitor 8 / React 19 / Vite 8.
+- `frontend/capacitor.config.ts` app ID: `com.kzeee.cheatclippro`.
+- Android platform directory is not committed/generated in the clean clone.
+- Backend central transcriber is `backend/video_engine.py::transcribe_local_video_file`, re-exported from `backend/config.py` and imported by `backend/routers/analyze.py`.
+- Existing Android ARM64 PRoot install uses PyTorch CPU-only; do not add CUDA/NVIDIA dependencies.
+
+## Architecture decision (proposal; not implemented yet)
+
+The backend runs inside Ubuntu PRoot and cannot directly call Android app JNI. A native Capacitor plugin alone is not enough to accelerate server-side Whisper. The integration needs an explicit bridge boundary:
+
+1. Android Capacitor native component owns the Android Vulkan context and the `whisper.cpp` Vulkan runtime.
+2. Backend's central `transcribe_local_video_file()` remains the single routing point for all Whisper fallback paths.
+3. In APK mode, backend sends an audio payload to an authenticated loopback bridge owned by the Android app; the app returns normalized transcript segments.
+4. The bridge must be started by the native app, bound only to loopback, protected by a per-session random token, and have health/readiness/shutdown diagnostics.
+5. Browser-only mode and bridge-unavailable mode retain the existing CPU Whisper fallback. UI/status must say which backend actually ran; never label llvmpipe as GPU.
+6. Existing direct subtitle/caption paths continue bypassing Whisper.
+
+## Required implementation gates
+
+- Build `whisper.cpp` for Android ARM64 with Vulkan enabled using Android NDK/CMake and official Vulkan headers.
+- Verify the Android app enumerates a physical device whose name contains Mali-G78 (or the exact Mali device name returned by the driver), not llvmpipe.
+- Run a short audio transcription through the native runtime and verify segment text/timestamps.
+- Integrate the loopback bridge and central backend dispatch with timeouts, size limits, auth token, cleanup, and explicit CPU fallback.
+- Exercise upload, YouTube-without-captions, Google Drive, Twitch, and direct URL paths. Caption-present routes should continue to skip Whisper.
+- Add automated tests for bridge unavailable, bridge auth failure, malformed result, timeout, and CPU fallback.
+- Build APK in GitHub Actions and test the APK on the actual SM-G990E before claiming GPU acceleration.
+
+## Safety and scope
+
+- No changes to `main`, old CCP worktrees, or port 8000.
+- No CUDA, cuDNN, cuBLAS, NCCL, NVSHMEM, or NVIDIA packages.
+- Do not merge PR #4 or this feature branch without user approval.
+- This checkpoint records the verified findings and proposed architecture only; GPU integration is not yet implemented and no APK is claimed.
