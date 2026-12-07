@@ -299,7 +299,7 @@ def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) 
     if not isinstance(text, str) or not text.strip() or max_tags <= 0:
         return ""
 
-    tokens = re.findall(r"[^\\W\\d_]{4,}", text.lower(), flags=re.UNICODE)
+    tokens = re.findall(r"[^\W\d_]{4,}", text.lower(), flags=re.UNICODE)
     lang = (language or "id").lower().split("-")[0]
     stopwords = ID_STOPWORDS if lang == "id" else EN_STOPWORDS if lang == "en" else set()
     blocked = stopwords | FALLBACK_HASHTAG_STOPWORDS
