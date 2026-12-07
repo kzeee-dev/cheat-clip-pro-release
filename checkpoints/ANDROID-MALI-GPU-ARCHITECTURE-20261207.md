@@ -60,3 +60,15 @@ The backend runs inside Ubuntu PRoot and cannot directly call Android app JNI. A
 - Workflow fix committed separately: checkout pinned Khronos Vulkan-Headers `v1.4.321` and add its `include` directory to the C++ include path.
 - Fix commit: `6f63472967bbd7f6e2eede161fb4f9ebe08d30bb`.
 - The new workflow revision has been verified in the branch. A CI run for this revision is still pending; no native artifact or APK is available yet.
+
+## CI build iteration — 2026-12-07 (verified artifact)
+
+- CI run #5 failed because the Vulkan SPIR-V C++ header `spirv/unified1/spirv.hpp` was missing.
+- Fix commit: `a394ac0f1f85f55cc686bd5b5f1600739b289062`, adding the pinned Khronos SPIRV-Headers checkout and include path.
+- CI run #6: `47866408211` — **SUCCESS** on branch `feat/android-mali-whisper-vulkan`, head `2158b411d688426d8d02aca4c60573f67f8c9346`.
+- Artifact: `ccp-whisper-vulkan-android-arm64`, 15,800,401 bytes ZIP, SHA-256 `840d6326b7299ec35044cdce5a64adfacfbc1085d48333fd220f128734de5d08`.
+- Artifact contains six AArch64 Android shared libraries: `libggml-base.so`, `libggml-cpu.so`, `libggml-vulkan.so`, `libggml.so`, `libparakeet.so`, and `libwhisper.so`.
+- Independent ELF inspection confirms Android API 29, AArch64, `libggml-vulkan.so` depends on Android `libvulkan.so`, and `libwhisper.so` links the Vulkan and CPU ggml libraries.
+- CPU backend library is present. CUDA/HIP/SYCL remain disabled.
+- Artifact diagnostics initially mislabeled the target as API 26 although the binaries are API 29. Workflow correction committed as `1eb74c37870262c3eefab5c9e11ad234a37b9241`: report API 29 and validate AArch64 ELF headers plus Vulkan loader/library dependencies during CI.
+- **Still not verified:** APK packaging/loading, Mali-G78 physical-device enumeration, Vulkan inference, Android app bridge, and CPU fallback through the integrated bridge. No GPU acceleration claim is made.
