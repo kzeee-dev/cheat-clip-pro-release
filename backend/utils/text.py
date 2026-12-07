@@ -327,16 +327,18 @@ def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) 
     for (left_i, left), (right_i, right) in zip(content, content[1:]):
         if right_i == left_i + 1 and left != right:
             phrase = left + right
-            bigrams[phrase] = bigrams.get(phrase, 0) + 1
+            if phrase not in bigrams:
+                bigrams[phrase] = [0, (left, right)]
+            bigrams[phrase][0] += 1
 
     phrase_candidates = sorted(
-        (phrase for phrase, count in bigrams.items() if count >= 2),
-        key=lambda phrase: (-bigrams[phrase], -len(phrase)),
+        (phrase for phrase, details in bigrams.items() if details[0] >= 2),
+        key=lambda phrase: (-bigrams[phrase][0], -len(phrase)),
     )
     selected = []
     covered_words = set()
     for phrase in phrase_candidates:
-        parts = (phrase[:len(phrase)//2], phrase[len(phrase)//2:])
+        parts = bigrams[phrase][1]
         if any(part in covered_words for part in parts):
             continue
         selected.append(phrase)
