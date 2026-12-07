@@ -16,7 +16,7 @@ on:
       - fix/docker-build-context
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   frontend-build:
@@ -90,6 +90,8 @@ jobs:
   npm-security-remediation:
     name: Apply compatible npm security fixes
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/docker-build-context'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout remediation branch
