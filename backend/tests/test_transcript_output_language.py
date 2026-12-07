@@ -69,7 +69,7 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
         )
         self.assertIn("#machinelearning", tags)
         self.assertIn("#customersupport", tags)
-        self.assertNotRegex(tags, r"#(?:like|actually|basically|gonna|wanna)\\b")
+        self.assertNotRegex(tags, r"#(?:like|actually|basically|gonna|wanna)\b")
 
     def test_fallback_leaves_hashtags_empty_when_topic_is_unclear(self):
         tags = build_fallback_hashtags(
