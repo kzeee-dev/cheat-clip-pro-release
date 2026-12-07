@@ -4892,7 +4892,7 @@ Transcript:
                     </span>
                   )}
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.45 }}>
-                    Transkrip asli tetap tersimpan. Untuk memasukkan subtitle ke video, pastikan gaya subtitle render tidak disetel ke None.
+                    {translatedTranscript.length > 0 ? 'Transkrip asli tetap tersimpan. Aktifkan opsi di atas untuk memakai terjemahan saat preview dan render.' : isTranslating ? 'Terjemahan sedang diproses. Transkrip asli tetap digunakan sampai hasil terjemahan siap.' : 'Transkrip asli tetap digunakan. Tekan Terjemahkan untuk membuat subtitle dalam bahasa pilihan.'}
                   </span>
                 </div>
               ) : null}
@@ -6304,7 +6304,7 @@ Transcript:
                           </span>
                         )}
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.45 }}>
-                          Transkrip asli tetap dipertahankan. Aktifkan pilihan di atas untuk memakai terjemahan saat preview dan render.
+                          {translatedTranscript.length > 0 ? 'Transkrip asli tetap tersimpan. Aktifkan opsi di atas untuk memakai terjemahan saat preview dan render.' : isTranslating ? 'Terjemahan sedang diproses. Transkrip asli tetap digunakan sampai hasil terjemahan siap.' : 'Transkrip asli tetap digunakan. Tekan Terjemahkan untuk membuat subtitle dalam bahasa pilihan.'}
                         </span>
                       </div>
                     ) : null}
