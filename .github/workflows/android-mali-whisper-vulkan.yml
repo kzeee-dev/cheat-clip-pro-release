@@ -1,0 +1,116 @@
+name: Android Mali Whisper Vulkan
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/android-mali-whisper-vulkan
+    paths:
+      - ".github/workflows/android-mali-whisper-vulkan.yml"
+      - "checkpoints/**"
+  pull_request:
+    branches:
+      - feat/android-mali-whisper-vulkan
+    paths:
+      - ".github/workflows/android-mali-whisper-vulkan.yml"
+      - "checkpoints/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-mali-whisper-vulkan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-whisper-vulkan:
+    name: Cross-compile whisper.cpp for Android ARM64 (Vulkan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout CCP
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned whisper.cpp release
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: v1.9.6
+          path: third_party/whisper.cpp
+
+      - name: Install host Vulkan shader build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            glslc spirv-headers libvulkan-dev
+          echo "=== Host shader compiler ==="
+          glslc --version
+          echo "=== SPIRV-Headers CMake package ==="
+          find /usr -name 'SPIRV-HeadersConfig.cmake' -o -name 'SPIRV-Headers-config.cmake' 2>/dev/null | head -10
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018" "platforms;android-35"
+      - name: Configure Android Vulkan build
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          TOOLCHAIN="$NDK/build/cmake/android.toolchain.cmake"
+          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          VULKAN_STUB="$SYSROOT/usr/lib/aarch64-linux-android/24/libvulkan.so"
+          SPIRV_CONFIG="$(find /usr -name 'SPIRV-HeadersConfig.cmake' -o -name 'SPIRV-Headers-config.cmake' 2>/dev/null | head -1)"
+          test -f "$TOOLCHAIN"
+          test -f "$SYSROOT/usr/include/vulkan/vulkan.h"
+          test -f "$VULKAN_STUB"
+          test -n "$SPIRV_CONFIG"
+          echo "NDK=$NDK" >> "$GITHUB_ENV"
+          echo "VULKAN_STUB=$VULKAN_STUB" >> "$GITHUB_ENV"
+          echo "SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CONFIG")" >> "$GITHUB_ENV"
+          cmake -S third_party/whisper.cpp -B build/android-arm64-vulkan -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/artifacts/android-arm64-vulkan" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include" \
+            -DVulkan_LIBRARY="$VULKAN_STUB" \
+            -DVulkan_GLSLC_EXECUTABLE=/usr/bin/glslc \
+            -DSPIRV-Headers_DIR="$SPIRV_HEADERS_DIR" \
+            -DBUILD_SHARED_LIBS=ON \
+            -DGGML_VULKAN=ON \
+            -DGGML_VULKAN_CHECK_RESULTS=OFF \
+            -DGGML_VULKAN_VALIDATE=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_CUDA=OFF \
+            -DGGML_HIP=OFF \
+            -DGGML_SYCL=OFF \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_EXAMPLES=OFF \
+            -DWHISPER_BUILD_SERVER=OFF \
+            -DWHISPER_CURL=OFF \
+            -DWHISPER_SDL2=OFF
+
+      - name: Compile and stage native libraries
+        run: |
+          set -euo pipefail
+          cmake --build build/android-arm64-vulkan --parallel 2
+          cmake --install build/android-arm64-vulkan
+          mkdir -p artifacts/diagnostics
+          find artifacts/android-arm64-vulkan -type f -name '*.so*' -print | sort | tee artifacts/diagnostics/shared-libraries.txt
+          test -s artifacts/diagnostics/shared-libraries.txt
+          grep -q 'ggml-vulkan' artifacts/diagnostics/shared-libraries.txt
+          grep -q 'whisper' artifacts/diagnostics/shared-libraries.txt
+          printf 'Target: Android arm64-v8a, API 26\nWhisper source: ggml-org/whisper.cpp v1.9.6\nBackend requested: GGML_VULKAN=ON\nDevice GPU runtime verification: NOT YET PERFORMED\n' > artifacts/diagnostics/BUILD-STATUS.txt
+
+      - name: Upload Android Vulkan native build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccp-whisper-vulkan-android-arm64
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
