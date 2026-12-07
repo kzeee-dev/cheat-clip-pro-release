@@ -259,7 +259,7 @@ ID_STOPWORDS = {
     'mau', 'ingin', 'pengen', 'bakal', 'akan', 'lagi', 'lg', 'sedang', 'masih', 'msh', 'terus', 'trus',
     'dulu', 'dl', 'kemarin', 'besok', 'nanti', 'ntar', 'sekarang', 'skrg', 'saat', 'ketika', 'waktu', 'pas',
     # Question words
-    'apa', 'apaan', 'apakah', 'siapa', 'kenapa', 'knp', 'ngapa', 'mengapa', 'gimana', 'bagaimana', 'dimana', 'kapan', 'berapa',
+    'apa', 'apaan', 'apakah', 'siapa', 'kenapa', 'knp', 'ngapa', 'mengapa', 'gimana', 'bagaimana', 'dimana', 'kapan', 'berapa', 'ini', 'itu',
     # Common speech verbs & concepts
     'jadi', 'adalah', 'ada', 'punya', 'tau', 'tahu', 'tonton', 'nonton', 'bilang', 'katanya',
     'kata', 'ngomong', 'bicara', 'bikin', 'buat', 'liat', 'lihat', 'pikir', 'kira', 'rasa', 'rasanya',
