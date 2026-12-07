@@ -49,7 +49,7 @@ The backend runs inside Ubuntu PRoot and cannot directly call Android app JNI. A
 - No changes to `main`, old CCP worktrees, or port 8000.
 - No CUDA, cuDNN, cuBLAS, NCCL, NVSHMEM, or NVIDIA packages.
 - Do not merge PR #4 or this feature branch without user approval.
-- This checkpoint records the verified findings and proposed architecture only; GPU integration is not yet implemented and no APK is claimed.
+- This checkpoint records verified findings and implementation status. The native cross-compile now succeeds, but GPU integration is not yet implemented and no APK is claimed.
 
 
 ## CI build iteration — 2026-12-07
@@ -72,3 +72,15 @@ The backend runs inside Ubuntu PRoot and cannot directly call Android app JNI. A
 - CPU backend library is present. CUDA/HIP/SYCL remain disabled.
 - Artifact diagnostics initially mislabeled the target as API 26 although the binaries are API 29. Workflow correction committed as `1eb74c37870262c3eefab5c9e11ad234a37b9241`: report API 29 and validate AArch64 ELF headers plus Vulkan loader/library dependencies during CI.
 - **Still not verified:** APK packaging/loading, Mali-G78 physical-device enumeration, Vulkan inference, Android app bridge, and CPU fallback through the integrated bridge. No GPU acceleration claim is made.
+
+
+## Successful native cross-compile — 2026-12-07
+
+- GitHub Actions run #6: `47866408211`, commit `2158b411d688426d8d02aca4c60573f67f8c9346` — SUCCESS.
+- Android NDK: `27.2.12479018`; target ABI: `arm64-v8a`; CMake configured `ANDROID_PLATFORM=android-29`.
+- Vulkan linker stub: Android NDK API 29 `libvulkan.so`; CI log confirms API 29 configuration and successful link.
+- Artifact: `ccp-whisper-vulkan-android-arm64`, 15,800,401 bytes; SHA-256 `840d6326b7299ec35044cdce5a64adfacfbc1085d48333fd220f128734de5d08`.
+- Artifact inspection: six shared libraries are ELF64 AArch64. `libggml-vulkan.so` depends on Android `libvulkan.so`; `libwhisper.so` links to `libggml.so`, `libggml-cpu.so`, `libggml-vulkan.so`, and `libggml-base.so`. Vulkan loader symbol `vkGetInstanceProcAddr` is dynamically imported.
+- Artifact's original `BUILD-STATUS.txt` incorrectly said API 26; CI log proves actual CMake target was API 29. Workflow diagnostics are being corrected and strengthened with ELF checks in the next run.
+- This is a successful native library cross-compile only. It is not an APK, does not prove the physical Mali driver can be loaded, and does not prove GPU inference.
+- Next gates: verify strengthened artifact diagnostics, package native libraries in the Capacitor Android app, implement authenticated loopback bridge, and run actual Mali-G78 inference plus CPU fallback tests.
