@@ -307,28 +307,23 @@ def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) 
     if not content:
         return ""
 
-    # Prefer adjacent two-word concepts (e.g. "nasi goreng") over generic single words.
-    candidates = []
+    # Prefer adjacent two-word concepts (e.g. "nasi goreng") over single words.
+    candidates = {}
     for (left_i, left), (right_i, right) in zip(content, content[1:]):
         if right_i == left_i + 1 and left != right:
-            candidates.append((left + right, 2.0, left_i))
-    candidates.extend((token, 1.0, i) for i, token in content)
+            tag = left + right
+            candidates.setdefault(tag, [0, 2.0, left_i, (left, right)])[0] += 1
+    for position, token in content:
+        candidates.setdefault(token, [0, 1.0, position, (token,)])[0] += 1
 
-    counts = {}
-    for tag, weight, position in candidates:
-        if tag not in counts:
-            counts[tag] = [0, weight, position]
-        counts[tag][0] += 1
     ranked = sorted(
-        counts.items(),
+        candidates.items(),
         key=lambda item: (item[1][0] * item[1][1], -item[1][2]),
         reverse=True,
     )
-
     selected = []
     covered_words = set()
-    for tag, _score in ranked:
-        parts = (tag[:len(tag)//2], tag[len(tag)//2:]) if _score[1] == 2.0 else (tag,)
+    for tag, (_count, _weight, _position, parts) in ranked:
         if any(part in covered_words for part in parts):
             continue
         selected.append("#" + tag)
