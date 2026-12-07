@@ -7,6 +7,8 @@ import ast
 import unittest
 from pathlib import Path
 
+from backend.utils.text import sanitize_transcript_text
+
 ROOT = Path(__file__).resolve().parents[2]
 ANALYZE_PATH = ROOT / "backend" / "routers" / "analyze.py"
 SCHEMA_PATH = ROOT / "backend" / "schemas" / "analyze.py"
@@ -48,6 +50,21 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
     def test_response_schema_exposes_both_language_values(self):
         self.assertIn("source_language: Optional[str]", self.schema_source)
         self.assertIn("output_language: Optional[str]", self.schema_source)
+
+    def test_fallback_does_not_fabricate_hashtags_or_viral_scores(self):
+        self.assertIn('hashtag_text = ""', self.analyze_source)
+        self.assertIn('"virality_score": 0', self.analyze_source)
+        self.assertIn("viralitas belum dinilai", self.analyze_source)
+
+    def test_transcript_sanitizer_removes_c1_controls_and_replacement_chars(self):
+        self.assertEqual(
+            sanitize_transcript_text("Kayak nggak keload\\u009d keload \\ufffd 🙂"),
+            "Kayak nggak keload keload 🙂",
+        )
+
+    def test_hashtag_prompt_rejects_filler_word_tags(self):
+        self.assertIn("spoken filler, slang, pronouns", self.analyze_source)
+        self.assertIn("natural topic phrases", self.analyze_source)
 
 
 if __name__ == "__main__":
