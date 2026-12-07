@@ -45,6 +45,13 @@ jobs:
           ref: v1.4.321
           path: third_party/Vulkan-Headers
 
+      - name: Checkout SPIRV-Headers
+        uses: actions/checkout@v4
+        with:
+          repository: KhronosGroup/SPIRV-Headers
+          ref: vulkan-sdk-1.4.321.0
+          path: third_party/SPIRV-Headers
+
       - name: Install host Vulkan shader build dependencies
         run: |
           sudo apt-get update
@@ -86,7 +93,7 @@ jobs:
             -DANDROID_STL=c++_shared \
             -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include" \
             -DVulkan_LIBRARY="$VULKAN_STUB" \
-            -DCMAKE_CXX_FLAGS="-I$PWD/third_party/Vulkan-Headers/include" \
+            -DCMAKE_CXX_FLAGS="-I$PWD/third_party/Vulkan-Headers/include -I$PWD/third_party/SPIRV-Headers/include" \
             -DVulkan_GLSLC_EXECUTABLE=/usr/bin/glslc \
             -DSPIRV-Headers_DIR="$SPIRV_HEADERS_DIR" \
             -DBUILD_SHARED_LIBS=ON \
