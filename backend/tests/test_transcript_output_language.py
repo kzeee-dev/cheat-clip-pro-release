@@ -61,6 +61,16 @@ class TranscriptOutputLanguageContractTests(unittest.TestCase):
         self.assertNotRegex(tags, r"#(?:kayak|nggak|gitu|kemarin|masalah)\b")
         self.assertGreaterEqual(len(tags.split()), 2)
 
+    def test_fallback_builds_natural_english_topic_hashtags(self):
+        tags = build_fallback_hashtags(
+            "Machine learning helps small businesses automate customer support. "
+            "Machine learning tools can improve customer support workflows.",
+            "en",
+        )
+        self.assertIn("#machinelearning", tags)
+        self.assertIn("#customersupport", tags)
+        self.assertNotRegex(tags, r"#(?:like|actually|basically|gonna|wanna)\\b")
+
     def test_fallback_leaves_hashtags_empty_when_topic_is_unclear(self):
         tags = build_fallback_hashtags(
             "Kayak nggak keload-keload gitu ini masalah yang sama kayak kemarin nah",
