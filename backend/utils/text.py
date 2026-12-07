@@ -316,23 +316,41 @@ def build_fallback_hashtags(text: str, language: str = "id", max_tags: int = 5) 
     if not content:
         return ""
 
-    # Rank meaningful repeated terms; do not concatenate unrelated adjacent words.
     counts = {}
     first_seen = {}
     for position, token in content:
         counts[token] = counts.get(token, 0) + 1
         first_seen.setdefault(token, position)
 
+    # A two-word phrase is used only when it appears repeatedly as a phrase.
+    bigrams = {}
+    for (left_i, left), (right_i, right) in zip(content, content[1:]):
+        if right_i == left_i + 1 and left != right:
+            phrase = left + right
+            bigrams[phrase] = bigrams.get(phrase, 0) + 1
+
+    phrase_candidates = sorted(
+        (phrase for phrase, count in bigrams.items() if count >= 2),
+        key=lambda phrase: (-bigrams[phrase], -len(phrase)),
+    )
+    selected = []
+    covered_words = set()
+    for phrase in phrase_candidates:
+        parts = (phrase[:len(phrase)//2], phrase[len(phrase)//2:])
+        if any(part in covered_words for part in parts):
+            continue
+        selected.append(phrase)
+        covered_words.update(parts)
+        if len(selected) >= min(max_tags, 5):
+            break
+
     ranked = sorted(
         counts,
         key=lambda token: (counts[token], len(token) >= 5, -first_seen[token]),
         reverse=True,
     )
-
-    # Keep tags readable and avoid returning near-duplicate terms.
-    selected = []
     for token in ranked:
-        if any(token in existing or existing in token for existing in selected):
+        if token in covered_words or any(token in item or item in token for item in selected):
             continue
         selected.append(token)
         if len(selected) >= min(max_tags, 5):
