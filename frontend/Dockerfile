@@ -10,7 +10,7 @@ WORKDIR /app
 
 # Install frontend dependencies from the frontend project
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+RUN npm install --package-lock-only --ignore-scripts --no-audit && npm ci
 
 # Copy frontend source only and build the production bundle
 COPY frontend/ ./
