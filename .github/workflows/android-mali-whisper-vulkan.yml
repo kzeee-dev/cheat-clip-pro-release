@@ -15,6 +15,7 @@ on:
     paths:
       - ".github/workflows/android-mali-whisper-vulkan.yml"
       - "checkpoints/**"
+      - "frontend/capacitor-plugins/whisper-bridge/**"
 
 permissions:
   contents: read
