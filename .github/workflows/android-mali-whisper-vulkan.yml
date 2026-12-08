@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/android-mali-whisper-vulkan.yml"
       - "checkpoints/**"
+      - "frontend/capacitor-plugins/whisper-bridge/**"
   pull_request:
     branches:
       - feat/android-mali-whisper-vulkan
@@ -137,5 +138,93 @@ jobs:
         with:
           name: ccp-whisper-vulkan-android-arm64
           path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  package-android-apk:
+    name: Package native Vulkan runtime into CCP Android APK
+    needs: build-whisper-vulkan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout CCP
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android platform, NDK and CMake
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Download native Whisper Vulkan artifact from this workflow
+        uses: actions/download-artifact@v4
+        with:
+          name: ccp-whisper-vulkan-android-arm64
+          path: /tmp/ccp-whisper-vulkan
+
+      - name: Stage native libraries and headers into local Capacitor plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLUGIN="frontend/capacitor-plugins/whisper-bridge/android/src/main"
+          mkdir -p "$PLUGIN/jniLibs/arm64-v8a" "$PLUGIN/include"
+          cp /tmp/ccp-whisper-vulkan/android-arm64-vulkan/lib/*.so "$PLUGIN/jniLibs/arm64-v8a/"
+          cp /tmp/ccp-whisper-vulkan/android-arm64-vulkan/include/*.h "$PLUGIN/include/"
+          cp "$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$PLUGIN/jniLibs/arm64-v8a/"
+          test -s "$PLUGIN/jniLibs/arm64-v8a/libggml-vulkan.so"
+          test -s "$PLUGIN/jniLibs/arm64-v8a/libwhisper.so"
+          test -s "$PLUGIN/jniLibs/arm64-v8a/libc++_shared.so"
+          echo "=== Native runtime payload ==="
+          du -h "$PLUGIN/jniLibs/arm64-v8a/"*.so
+
+      - name: Install frontend dependencies and local native plugin
+        working-directory: frontend
+        run: |
+          npm ci
+          npm install --no-save ./capacitor-plugins/whisper-bridge
+
+      - name: Build CCP web frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Generate and sync Android project
+        working-directory: frontend
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Assemble Android debug APK with Whisper Vulkan libraries
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK contains native Vulkan runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="frontend/android/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/lib(whisper_jni|whisper|ggml-vulkan|ggml-base|ggml-cpu|ggml|parakeet|c\+\+_shared)\.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libwhisper_jni.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libggml-vulkan.so'
+          sha256sum "$APK" | tee frontend/android/app/build/outputs/apk/debug/SHA256SUMS.txt
+
+      - name: Upload CCP Android Vulkan debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccp-android-whisper-vulkan-debug
+          path: |
+            frontend/android/app/build/outputs/apk/debug/app-debug.apk
+            frontend/android/app/build/outputs/apk/debug/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
