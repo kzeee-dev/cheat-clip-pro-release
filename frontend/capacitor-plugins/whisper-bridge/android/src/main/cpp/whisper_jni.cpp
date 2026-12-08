@@ -50,7 +50,8 @@ Java_com_kzeee_cheatclippro_whisper_WhisperBridgePlugin_nativeProbeVulkan(
 
         const char * name = ggml_backend_dev_name(dev);
         const char * description = ggml_backend_dev_description(dev);
-        const char * backend_name = ggml_backend_reg_name(ggml_backend_dev_backend_reg(dev));
+        ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+        const char * backend_name = reg ? ggml_backend_reg_name(reg) : "";
         const auto type = ggml_backend_dev_type(dev);
 
         if (backend_name && std::string(backend_name).find("Vulkan") != std::string::npos &&
