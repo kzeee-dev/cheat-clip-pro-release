@@ -1,0 +1,87 @@
+name: Android Capacitor Scaffold
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/android-mali-whisper-vulkan
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android-capacitor-scaffold.yml"
+  pull_request:
+    branches:
+      - feat/android-mali-whisper-vulkan
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android-capacitor-scaffold.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-capacitor-scaffold-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-and-build:
+    name: Generate Capacitor Android project and build debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout CCP
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build web application
+        working-directory: frontend
+        run: npm run build
+
+      - name: Generate Android platform from Capacitor config
+        working-directory: frontend
+        run: npx cap add android
+
+      - name: Sync Capacitor Android project
+        working-directory: frontend
+        run: npx cap sync android
+
+      - name: Verify generated package and SDK target
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          test -f android/app/build.gradle
+          test -f android/gradlew
+          grep -R "com.kzeee.cheatclippro" android/app/build.gradle android/app/src/main/AndroidManifest.xml
+          grep -R "targetSdk" android/app/build.gradle
+
+      - name: Assemble debug APK
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Upload scaffold debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccp-capacitor-android-scaffold-debug
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
