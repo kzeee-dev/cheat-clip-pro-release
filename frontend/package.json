@@ -19,7 +19,8 @@
     "lucide-react": "^1.61.0",
     "mp4-muxer": "^5.2.2",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "@ccp/whisper-bridge": "file:./capacitor-plugins/whisper-bridge"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
