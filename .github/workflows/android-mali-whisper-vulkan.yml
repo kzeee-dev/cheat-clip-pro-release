@@ -11,6 +11,8 @@ on:
       - "frontend/capacitor-plugins/whisper-bridge/**"
       - "frontend/src/services/whisperBridge.ts"
       - "frontend/src/main.tsx"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
   pull_request:
     branches:
       - feat/android-mali-whisper-vulkan
