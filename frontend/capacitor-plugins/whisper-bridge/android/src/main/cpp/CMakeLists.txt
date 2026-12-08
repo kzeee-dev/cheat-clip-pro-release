@@ -19,6 +19,8 @@ target_compile_features(whisper_jni PRIVATE cxx_std_17)
 find_library(log-lib log)
 find_library(vulkan-lib vulkan)
 
+target_link_options(whisper_jni PRIVATE "-Wl,--no-as-needed")
+
 target_link_libraries(whisper_jni
     PRIVATE
     ggml-base
