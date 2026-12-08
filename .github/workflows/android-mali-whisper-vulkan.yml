@@ -128,8 +128,8 @@ jobs:
           for library in artifacts/android-arm64-vulkan/lib/*.so; do
             "$LLVM_READelf" -h "$library" | grep -q 'AArch64'
           done
-          "$LLVM_READelf" -d artifacts/android-arm64-vulkan/lib/libggml-vulkan.so | grep -q 'Shared library: \\[libvulkan.so\\]'
-          "$LLVM_READelf" -d artifacts/android-arm64-vulkan/lib/libwhisper.so | grep -q 'Shared library: \\[libggml-vulkan.so\\]'
+          "$LLVM_READelf" -d artifacts/android-arm64-vulkan/lib/libggml-vulkan.so | grep -Fq 'Shared library: [libvulkan.so]'
+          "$LLVM_READelf" -d artifacts/android-arm64-vulkan/lib/libwhisper.so | grep -Fq 'Shared library: [libggml-vulkan.so]'
           printf 'Target: Android arm64-v8a, API 29\nWhisper source: ggml-org/whisper.cpp v1.9.6\nBackend requested: GGML_VULKAN=ON\nLibraries: AArch64 ELF; Vulkan loader dependency verified\nDevice GPU runtime verification: NOT YET PERFORMED\n' > artifacts/diagnostics/BUILD-STATUS.txt
 
       - name: Upload Android Vulkan native build
