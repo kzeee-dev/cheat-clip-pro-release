@@ -2,18 +2,6 @@ name: Android Capacitor Scaffold
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/android-mali-whisper-vulkan
-    paths:
-      - "frontend/**"
-      - ".github/workflows/android-capacitor-scaffold.yml"
-  pull_request:
-    branches:
-      - feat/android-mali-whisper-vulkan
-    paths:
-      - "frontend/**"
-      - ".github/workflows/android-capacitor-scaffold.yml"
 
 permissions:
   contents: read
