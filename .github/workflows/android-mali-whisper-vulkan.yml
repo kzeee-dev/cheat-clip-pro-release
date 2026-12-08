@@ -18,6 +18,8 @@ on:
       - ".github/workflows/android-mali-whisper-vulkan.yml"
       - "checkpoints/**"
       - "frontend/capacitor-plugins/whisper-bridge/**"
+      - "frontend/src/services/whisperBridge.ts"
+      - "frontend/src/main.tsx"
 
 permissions:
   contents: read
